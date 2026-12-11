@@ -115,6 +115,9 @@ button {
 }
 button:hover { background: var(--blood-dark); }
 button:disabled { opacity: 0.6; cursor: progress; }
+/* [필수] 동의 전: 회색으로 꺼 둔다(보내는 중의 흐린 빨강과 구분) */
+button[data-locked], button[data-locked]:hover { background: #A9A39A; opacity: 1; cursor: not-allowed; }
+.need { margin-bottom: -6px; font-size: 12px; color: var(--muted); text-align: center; }
 .fine { font-size: 12px; color: var(--faint); }
 .status { font-size: 13px; min-height: 1.2em; }
 .status.ok { color: #1F7A3E; }

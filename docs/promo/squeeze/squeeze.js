@@ -32,6 +32,25 @@
     status.className = 'status ' + kind;
     status.textContent = text;
   };
+  // [필수] 동의 전에는 받기 버튼을 끄고, 왜 꺼져 있는지 버튼 위에 한 줄로 알린다. 보내는 중에도 끈다.
+  const required = form.elements['agree-required'];
+  const need = document.createElement('p');
+  need.className = 'need';
+  need.id = 'need-consent';
+  need.textContent = '[필수] 항목에 동의하시면 버튼을 누를 수 있어요.';
+  button.before(need);
+  button.setAttribute('aria-describedby', 'need-consent');
+  let sending = false;
+  const sync = () => {
+    const locked = !required.checked;
+    button.toggleAttribute('data-locked', locked);
+    button.disabled = locked || sending;
+    need.hidden = !locked;
+  };
+  required.addEventListener('change', sync);
+  window.addEventListener('pageshow', sync); // 뒤로 가기로 돌아와 체크 상태가 복원될 때
+  sync();
+
   const value = (name) => (form.elements[name] ? form.elements[name].value.trim() : '');
   const checked = (name) => Boolean(form.elements[name] && form.elements[name].checked);
   const isGmail = (address) => /@(gmail|googlemail)\.com$/i.test(address);
@@ -40,7 +59,6 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = form.elements.email;
-    const required = form.elements['agree-required'];
     const address = email.value.trim();
     if (!address || !email.checkValidity()) {
       say('err', '메일 주소를 다시 확인해 주세요.');
@@ -62,7 +80,8 @@
       return;
     }
 
-    button.disabled = true;
+    sending = true;
+    sync();
     say('', '보내는 중입니다…');
     try {
       const res = await fetch(LEAD_ENDPOINT, {
@@ -99,7 +118,8 @@
     } catch {
       say('err', '연결이 원활하지 않아요. 잠시 뒤 다시 시도해 주세요.');
     } finally {
-      button.disabled = false;
+      sending = false;
+      sync();
     }
   });
 })();
