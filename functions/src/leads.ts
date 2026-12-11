@@ -25,7 +25,6 @@ export const CONTACT_EMAIL = "qqyun15@naver.com";
 export const APP_PACKAGE = "com.unboundapex.octalink";
 /** Play 비공개 테스트 참여 주소 — Play Console 의 테스터 참여 링크와 같아야 한다. */
 export const TESTING_URL = `https://play.google.com/apps/testing/${APP_PACKAGE}`;
-export const STORE_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE}`;
 
 const DAY = 24 * 60 * 60 * 1000;
 export const RETENTION_MS = 30 * DAY;
@@ -337,23 +336,23 @@ ${notice ? notice.html : ""}`,
 
 /** 비공개 테스트 설치 링크 — 테스터 목록에 등록된 뒤 보낸다(신청자가 동의한 안내, 광고 아님). */
 export function inviteMail(p: { name: string | null; unsubUrl: string }): Mail {
-  const hello = p.name ? `${p.name} 님, ` : "";
+  // 스토어 공개 버전 링크는 넣지 않는다 — 테스터 버전은 '테스트 참여' 화면을 거쳐야 받는다.
+  const title = `${p.name ? `${p.name}님, ` : ""}비공개 테스트에 등록되었습니다.`;
   const steps = [
     "1. 이 Gmail 계정으로 로그인한 안드로이드 폰에서 아래 '테스트 참여' 링크를 엽니다.",
     "2. '테스터 되기'를 누릅니다.",
-    "3. 이어서 나오는 Play 스토어 링크에서 OctaLink 를 설치합니다.",
+    "3. 이어서 나오는 Play 스토어 링크에서 상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다.",
   ];
   const foot = footer(p.unsubUrl);
   return {
-    subject: "[OctaLink] 비공개 테스트 설치 링크입니다",
-    text: [`${hello}OctaLink 앱 비공개 테스트에 테스터로 등록했습니다.`, "", ...steps, "",
-      `테스트 참여: ${TESTING_URL}`, `Play 스토어: ${STORE_URL}`, "",
+    subject: "[OctaLink] 비공개 테스트 설치 링크입니다.",
+    text: [title, "", ...steps, "",
+      `테스트 참여: ${TESTING_URL}`, "",
       "아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.", "", foot.text].join("\n"),
     html: layout(
-      `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(hello)}비공개 테스트에 등록했습니다</p>
+      `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(title)}</p>
 <p style="margin:0 0 14px;color:#55545C">${steps.map(esc).join("<br>")}</p>
-<p style="margin:0 0 12px"><a href="${esc(TESTING_URL)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">테스트 참여</a></p>
-<p style="margin:0 0 14px"><a href="${esc(STORE_URL)}" style="color:#C8102E">Play 스토어에서 OctaLink 열기</a></p>
+<p style="margin:0 0 14px"><a href="${esc(TESTING_URL)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">테스트 참여</a></p>
 <p style="margin:0;font-size:13px;color:#55545C">아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.</p>`,
       foot.html,
     ),

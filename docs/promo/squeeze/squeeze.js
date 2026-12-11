@@ -81,9 +81,12 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
+        // 처음 보내는 주소라 Gmail 이 스팸함으로 보낼 수 있다 — "스팸 아님"을 눌러야 설치 링크 메일도 받은편지함으로 온다.
+        const spam = "받은편지함에 없으면 스팸함을 꼭 확인하고, 거기 있으면 '스팸 아님'을 눌러 주세요."
+          + (checked('agree-beta') ? ' 그래야 앱 설치 링크 메일도 제대로 받으실 수 있어요.' : '');
         say('ok', data.result === 'already'
-          ? `이미 보내 드렸어요. ${address} 메일함(스팸함 포함)을 확인해 주세요.`
-          : `보냈습니다. ${address} 메일함을 확인해 주세요. 몇 분 안에 안 보이면 스팸함도 봐 주세요.`);
+          ? `이미 보내 드렸어요. ${address} 메일함을 확인해 주세요. ${spam}`
+          : `보냈습니다. ${address} 메일함을 확인해 주세요. ${spam}`);
       } else if (data.code === 'bad_email') {
         say('err', '메일 주소를 다시 확인해 주세요.');
       } else if (data.code === 'not_gmail') {

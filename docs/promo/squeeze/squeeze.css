@@ -89,6 +89,18 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .consent input { accent-color: var(--blood); width: 16px; height: 16px; margin-top: 3px; flex: none; }
 .consent b { color: var(--ink); font-weight: 700; }
 details { margin-left: 24px; }
+/* [선택] 비공개 테스트 참여 — 테스터 모집이 가장 급해 눈에 띄게(동의는 여전히 선택, 미리 체크하지 않음) */
+.beta {
+  display: grid; gap: 8px;
+  margin-top: 4px; padding: 12px 14px 10px;
+  background: #FCEEF0;
+  border: 1.5px solid var(--blood);
+  border-radius: 12px;
+}
+.beta-call { font-size: 12px; font-weight: 900; color: var(--blood); letter-spacing: 0.01em; }
+.consent .beta label span { font-size: 14px; font-weight: 700; color: var(--ink); }
+.consent .beta b { color: var(--blood); }
+.consent .beta input { width: 18px; height: 18px; margin-top: 2px; }
 summary { cursor: pointer; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 details table { margin-top: 6px; border-collapse: collapse; font-size: 12px; width: 100%; }
 details th, details td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }

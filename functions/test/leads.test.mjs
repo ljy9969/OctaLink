@@ -191,8 +191,14 @@ test('inviteMail·adminRemoveTesterMail: 설치 링크와 이스케이프', () =
   assert.ok(m.text.includes(TESTING_URL));
   assert.ok(m.html.includes(TESTING_URL));
   assert.equal(TESTING_URL, 'https://play.google.com/apps/testing/com.unboundapex.octalink');
-  assert.ok(m.html.includes('&lt;i&gt;홍&lt;/i&gt;'));
+  assert.ok(m.html.includes('&lt;i&gt;홍&lt;/i&gt;님, 비공개 테스트에 등록되었습니다.'));
   assert.ok(!m.html.includes('<i>홍</i>'));
+  assert.equal(m.subject, '[OctaLink] 비공개 테스트 설치 링크입니다.');
+  assert.ok(m.text.startsWith('<i>홍</i>님, 비공개 테스트에 등록되었습니다.'));
+  assert.ok(m.text.includes("상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다."));
+  // 공개 버전 스토어 링크는 넣지 않는다
+  assert.ok(!m.text.includes('store/apps/details') && !m.html.includes('store/apps/details'));
+  assert.ok(inviteMail({ name: null, unsubUrl: 'https://x/u' }).text.startsWith('비공개 테스트에 등록되었습니다.'));
   assert.ok(m.text.includes('https://x/u'));
   assert.ok(!m.subject.includes('광고'));
   assert.ok(adminRemoveTesterMail('kim@gmail.com').text.includes('kim@gmail.com'));
