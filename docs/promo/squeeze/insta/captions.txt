@@ -1,4 +1,4 @@
-[1] 첫 스파링 생존 체크리스트 — 1-feed.jpg / 1-story.jpg
+[1] 첫 스파링 생존 체크리스트 — 1-feed.jpg / 1-story.jpg (링크 스티커용: 1-story-sticker.jpg)
 
 첫 스파링, 얻어맞고만 끝나지 않게 🥊
 
@@ -10,15 +10,16 @@
 ✔ "그만"을 말해도 되는 순간
 
 체크리스트는 무료예요. 프로필 링크에서 메일 주소를 남기면 바로 보내 드려요.
+👉 https://ljy9969.github.io/OctaLink/promo/squeeze/1-first-sparring.html
 
 #OctaLink #옥타링크 #첫스파링 #스파링 #MMA #종합격투기 #주짓수 #킥복싱 #무에타이 #복싱 #격투기입문 #운동초보
 
 
-[2] 육각형 자가진단 — 2-feed.jpg / 2-story.jpg
+[2] 육각형 자가진단 — 2-feed.jpg / 2-story.jpg (링크 스티커용: 2-story-sticker.jpg)
 
 열심히 나오는데 늘지 않는 것 같다면, 약점부터 보세요 📈
 
-타격·그래플링·체력·기술·정신력·스피드.
+스트라이킹·그래플링·체력·기술·멘탈·스피드.
 18문항(5분)에 답하고 육각형으로 그려 보면, 막연한 정체기가 "그래플링과 스피드가 낮다" 같은 한 문장이 됩니다.
 
 ✔ 18문항 자가진단표
@@ -26,11 +27,12 @@
 ✔ 가장 낮은 두 축만 4주 동안 보강하는 루틴
 
 자가진단표는 무료예요. 프로필 링크에서 받아 가세요.
+👉 https://ljy9969.github.io/OctaLink/promo/squeeze/2-six-axis.html
 
 #OctaLink #옥타링크 #정체기 #자가진단 #MMA #종합격투기 #주짓수 #킥복싱 #무에타이 #격투기 #운동루틴 #실력향상
 
 
-[3] 첫 교류전 운영 키트 — 3-feed.jpg / 3-story.jpg
+[3] 첫 교류전 운영 키트 — 3-feed.jpg / 3-story.jpg (링크 스티커용: 3-story-sticker.jpg)
 
 관장님, 옆 체육관과 첫 교류전 준비하고 계신가요? 🤝
 
@@ -38,15 +40,21 @@
 교류전 날짜를 기준으로 거꾸로 세어, 그때그때 꺼내 쓰는 문서 네 장을 만들었어요.
 
 ✔ 3주 전 — 제안 문자·메일 예문
-✔ 2주 전 — 규칙 합의표 (체급 차이·라운드·강도·보호구)
+✔ 2주 전 — 규칙 합의표 (체중 차이·라운드·강도·보호구)
 ✔ 1주 전 — 참가 동의서·안전 수칙
 ✔ 당일 — 진행표
 
 운영 키트는 무료예요. 프로필 링크에서 받아 가세요.
+👉 https://ljy9969.github.io/OctaLink/promo/squeeze/3-exchange-kit.html
 
 #OctaLink #옥타링크 #교류전 #스파링 #체육관운영 #관장 #MMA체육관 #격투기체육관 #주짓수체육관 #종합격투기 #킥복싱체육관
 
 
 [스토리 올릴 때]
-- 화면 아래 "무료로 받기 ↓" 문구 밑을 비워 두었습니다. 그 자리에 링크 스티커를 붙이고, 각 스토리마다 해당 페이지 주소를 넣으세요.
-- 맨 아래 답장 칸과 맨 위 프로필 줄 자리에는 글자를 두지 않았습니다.
+- API(ops 인스타그램 커넥터)로 올리는 스토리에는 링크 스티커를 붙일 수 없어 N-story.jpg 는 "프로필 링크에서 무료로 받기"로 안내합니다.
+- 앱에서 직접 올리며 링크 스티커를 붙일 때는 N-story-sticker.jpg 를 쓰고, "무료로 받기 ↓" 밑 빈자리에 스티커를 놓으세요.
+  1 → https://ljy9969.github.io/OctaLink/promo/squeeze/1-first-sparring.html
+  2 → https://ljy9969.github.io/OctaLink/promo/squeeze/2-six-axis.html
+  3 → https://ljy9969.github.io/OctaLink/promo/squeeze/3-exchange-kit.html
+- 게시물 본문의 주소는 인스타그램에서 눌러지지 않습니다(복사용). 눌러지는 링크는 프로필 링크와 스토리 링크 스티커뿐입니다.
+- 프로필 링크: https://ljy9969.github.io/OctaLink/free/

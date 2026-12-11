@@ -46,6 +46,8 @@
   .story .cta { margin-top: 40px; }
   .story.p1 .obj { zoom: 0.93; }
   .slot { height: 300px; flex: none; }
+  .slot.short { height: 250px; }
+  .url { margin-top: 10px; font-size: 30px; font-weight: 500; color: var(--muted); }
   .foot { display: flex; justify-content: space-between; align-items: center; }
   .pill { font-size: 32px; font-weight: 900; background: var(--blood); color: #fff; border-radius: 999px; padding: 16px 34px; }
   .tag { font-size: 26px; color: var(--dim); }
@@ -161,11 +163,11 @@
               <circle cx="184.6" cy="130" r="6.5"/><circle cx="111" cy="127.5" r="6.5"/>
             </g>
             <g font-family="Noto Sans KR, sans-serif" font-size="15" font-weight="700">
-              <text x="150" y="32" text-anchor="middle" fill="#F5F2EC">타격</text>
+              <text x="150" y="32" text-anchor="middle" fill="#F5F2EC">스트라이킹</text>
               <text x="248" y="92" text-anchor="start" fill="#C8102E">그래플링</text>
               <text x="248" y="216" text-anchor="start" fill="#F5F2EC">체력</text>
               <text x="150" y="282" text-anchor="middle" fill="#F5F2EC">기술</text>
-              <text x="52" y="216" text-anchor="end" fill="#F5F2EC">정신력</text>
+              <text x="52" y="216" text-anchor="end" fill="#F5F2EC">멘탈</text>
               <text x="52" y="92" text-anchor="end" fill="#C8102E">스피드</text>
             </g>
           </svg>
@@ -198,9 +200,13 @@
   const brand = `<div class="brand"><b>Octa<span>Link</span></b><small>@octalink_mma</small></div>`;
   const head = `<div class="eyebrow">${d.eyebrow}</div><h1${mode === 'story' ? ` style="font-size:${d.size}px"` : ''}>${d.h1}</h1>`;
   const stage = `<div class="stage"><div class="obj">${d.obj}</div></div>`;
-  const bottom = mode === 'story'
-    ? `<div class="cta">아래 링크에서 <b>무료로 받기</b><span class="arrow">↓</span></div><div class="slot"></div>`
-    : `<div class="foot"><span class="pill">프로필 링크에서 무료로 받기</span><span class="tag">개인의 성장, 함께하는 진화</span></div>`;
+  // 스토리 기본 = API 게시용(링크 스티커를 붙일 수 없어 프로필 링크로 안내). &sticker = 앱에서 링크 스티커를 직접 붙일 판.
+  const sticker = q.has('sticker');
+  const bottom = mode !== 'story'
+    ? `<div class="foot"><span class="pill">프로필 링크에서 무료로 받기</span><span class="tag">개인의 성장, 함께하는 진화</span></div>`
+    : sticker
+      ? `<div class="cta">아래 링크에서 <b>무료로 받기</b><span class="arrow">↓</span></div><div class="slot"></div>`
+      : `<div class="cta">프로필 링크에서 <b>무료로 받기</b></div><div class="url">@octalink_mma → 프로필 링크</div><div class="slot short"></div>`;
   document.getElementById('root').innerHTML = `<div class="canvas ${mode} p${p}">${brand}${head}${stage}${bottom}</div>`;
 </script>
 </body>

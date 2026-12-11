@@ -3,7 +3,7 @@
 // LEAD_ENDPOINT 가 비어 있으면 예시 모드: 맨 위에 안내 띠를 붙이고 아무 데도 보내지 않는다.
 // 운영 전환: leadSignup 배포 뒤 아래 주소만 채우면 된다(안내 띠는 자동으로 빠짐).
 (() => {
-  const LEAD_ENDPOINT = '';
+  const LEAD_ENDPOINT = 'https://asia-northeast3-octalink-28088.cloudfunctions.net/leadSignup';
 
   const form = document.getElementById('optin');
   const status = document.getElementById('status');
