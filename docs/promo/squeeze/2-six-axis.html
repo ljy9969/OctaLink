@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6축 실력 자가진단 — OctaLink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+  /* 실력이 정체된 수련생용 — 기록지 같은 밝은 종이 화면 하나로 고정 */
+  :root {
+    --paper: #F3F0EA;
+    --card: #FFFFFF;
+    --ink: #121318;
+    --muted: #64656D;
+    --line: #DAD5CB;
+    --grid: #CFC9BD;
+    --blood: #C8102E;
+    --blood-soft: rgba(200,16,46,0.12);
+    --shape: #3C3E47;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--paper); }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    line-height: 1.65;
+    word-break: keep-all;
+    padding-inline: 20px;
+    min-height: 100vh;
+  }
+  .demo {
+    margin-inline: -20px;
+    padding: 8px 20px;
+    background: var(--ink);
+    color: #B9B9C1;
+    font-size: 13px;
+    text-align: center;
+  }
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding-block: 28px 56px;
+    display: grid;
+    gap: 32px;
+  }
+  .brand { font-weight: 900; letter-spacing: 0.02em; font-size: 15px; }
+  .brand b { color: var(--blood); }
+
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--blood); }
+  h1 {
+    font-family: "Black Han Sans", "Noto Sans KR", sans-serif;
+    font-weight: 400;
+    font-size: clamp(38px, 8.6vw, 64px);
+    line-height: 1.1;
+    margin-top: 12px;
+    text-wrap: balance;
+  }
+  h1 em { font-style: normal; color: var(--blood); }
+  .sub { margin-top: 16px; color: var(--muted); font-size: 17px; max-width: 34em; }
+  .sub b { color: var(--ink); }
+  .axes { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .axes span {
+    font-size: 13px; font-weight: 700;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card);
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px;
+    display: grid;
+    gap: 16px;
+    box-shadow: 0 10px 30px rgba(18,19,24,0.06);
+  }
+  figure { display: grid; gap: 6px; }
+  figure svg { width: 100%; max-width: 340px; height: auto; justify-self: center; }
+  figcaption { font-size: 13px; color: var(--muted); text-align: center; }
+  figcaption b { color: var(--blood); }
+
+  form { display: grid; gap: 12px; }
+  label.field { font-size: 14px; font-weight: 700; }
+  label.field small { font-weight: 400; color: var(--muted); }
+  input[type="email"], input[type="text"] {
+    width: 100%;
+    font: inherit; font-size: 16px; color: var(--ink);
+    background: #FBFAF7;
+    border: 1px solid #C9C3B7; border-radius: 10px;
+    padding: 13px 14px;
+  }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+    outline: 2px solid var(--blood); outline-offset: 2px;
+  }
+  .consent { border: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+  .consent label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+  .consent input { accent-color: var(--blood); width: 16px; height: 16px; margin-top: 3px; flex: none; }
+  .consent b { color: var(--ink); }
+  details { margin-left: 24px; }
+  summary { cursor: pointer; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  details table { margin-top: 6px; border-collapse: collapse; font-size: 12px; width: 100%; }
+  details th, details td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  details th { color: var(--ink); font-weight: 500; white-space: nowrap; }
+  details p { margin-top: 4px; font-size: 12px; }
+  button {
+    font: inherit; font-size: 17px; font-weight: 900;
+    color: #fff; background: var(--ink);
+    border: 0; border-radius: 10px;
+    padding: 15px 18px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--blood); }
+  .fine { font-size: 12px; color: #85868D; }
+  .status { font-size: 13px; min-height: 1.2em; }
+  .status.ok { color: #1F7A3E; }
+  .status.err { color: var(--blood); }
+
+  .inside h2 { font-size: 20px; font-weight: 900; }
+  .spec {
+    margin-top: 14px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: var(--card);
+  }
+  .spec div { padding: 14px 16px; border-top: 1px solid var(--line); }
+  .spec div:nth-child(-n+2) { border-top: 0; }
+  .spec div:nth-child(odd) { border-right: 1px solid var(--line); }
+  .spec strong {
+    display: block;
+    font-family: "Black Han Sans", "Noto Sans KR", sans-serif; font-weight: 400;
+    font-size: 30px; line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .spec span { font-size: 14px; color: var(--muted); }
+  .steps { list-style: none; padding: 0; margin-top: 18px; display: grid; gap: 12px; }
+  .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: baseline; font-size: 15px; }
+  .steps li::before {
+    content: counter(step); counter-increment: step;
+    font-weight: 900; font-size: 13px; color: var(--blood);
+    border: 1.5px solid var(--blood); border-radius: 50%;
+    width: 24px; height: 24px; display: grid; place-items: center;
+  }
+  .steps { counter-reset: step; }
+  .steps b { font-weight: 700; }
+  .bridge { margin-top: 20px; font-size: 14px; color: var(--muted); padding-top: 14px; border-top: 1px dashed var(--line); }
+
+  footer {
+    max-width: 1040px; margin: 0 auto;
+    border-top: 1px solid var(--line);
+    padding-block: 18px 32px;
+    font-size: 12px; color: #85868D;
+    display: flex; flex-wrap: wrap; gap: 6px 14px;
+  }
+  footer a { color: var(--muted); }
+
+  @media (min-width: 880px) {
+    .wrap {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      grid-template-areas: "brand brand" "hero card" "inside card";
+      column-gap: 64px;
+      padding-top: 36px;
+    }
+    .brand { grid-area: brand; }
+    .hero { grid-area: hero; }
+    .card { grid-area: card; align-self: start; position: sticky; top: 24px; }
+    .inside { grid-area: inside; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <div class="brand">Octa<b>Link</b></div>
+
+  <section class="hero">
+    <p class="eyebrow">무료 자가진단 · 18문항 · 5분</p>
+    <h1>열심히 나오는데<br>늘지 않는다면,<br><em>약점</em>부터 보세요</h1>
+    <p class="sub">
+      실력을 여섯 갈래로 나눠 점수를 매기면, 막연한 정체기가 <b>“그래플링과 스피드가 낮다”</b>처럼 고칠 수 있는 문장이 됩니다.
+      자가진단표로 지금 내 스킬셋을 그리고, 가장 낮은 두 축만 골라 4주 동안 메우는 보강 루틴을 받으세요.
+    </p>
+    <div class="axes" aria-label="진단하는 여섯 축">
+      <span>타격</span><span>그래플링</span><span>체력</span><span>기술</span><span>정신력</span><span>스피드</span>
+    </div>
+  </section>
+
+  <form class="card" id="optin" data-magnet="six-axis" data-thing="자가진단표" novalidate>
+    <figure>
+      <svg viewBox="-50 8 400 290" role="img" aria-label="예시 진단 결과 육각형: 그래플링과 스피드가 가장 낮음">
+        <g fill="none" stroke="#CFC9BD" stroke-width="1">
+          <polygon points="150,50 236.6,100 236.6,200 150,250 63.4,200 63.4,100"/>
+          <polygon points="150,83.3 207.8,116.7 207.8,183.3 150,216.7 92.2,183.3 92.2,116.7"/>
+          <polygon points="150,116.7 178.9,133.3 178.9,166.7 150,183.3 121.1,166.7 121.1,133.3"/>
+          <line x1="150" y1="150" x2="150" y2="50"/><line x1="150" y1="150" x2="236.6" y2="100"/>
+          <line x1="150" y1="150" x2="236.6" y2="200"/><line x1="150" y1="150" x2="150" y2="250"/>
+          <line x1="150" y1="150" x2="63.4" y2="200"/><line x1="150" y1="150" x2="63.4" y2="100"/>
+        </g>
+        <polygon points="150,80 184.6,130 215,187.5 150,210 80.7,190 111,127.5"
+                 fill="rgba(60,62,71,0.14)" stroke="#3C3E47" stroke-width="2" stroke-linejoin="round"/>
+        <g fill="#3C3E47">
+          <circle cx="150" cy="80" r="4"/><circle cx="215" cy="187.5" r="4"/>
+          <circle cx="150" cy="210" r="4"/><circle cx="80.7" cy="190" r="4"/>
+        </g>
+        <g fill="#C8102E" stroke="#FFFFFF" stroke-width="2">
+          <circle cx="184.6" cy="130" r="6"/><circle cx="111" cy="127.5" r="6"/>
+        </g>
+        <g font-family="Noto Sans KR, sans-serif" font-size="14" font-weight="700">
+          <text x="150" y="32" text-anchor="middle" fill="#121318">타격</text>
+          <text x="248" y="92" text-anchor="start" fill="#C8102E">그래플링</text>
+          <text x="248" y="216" text-anchor="start" fill="#121318">체력</text>
+          <text x="150" y="282" text-anchor="middle" fill="#121318">기술</text>
+          <text x="52" y="216" text-anchor="end" fill="#121318">정신력</text>
+          <text x="52" y="92" text-anchor="end" fill="#C8102E">스피드</text>
+        </g>
+      </svg>
+      <figcaption>예시 결과 — 가장 낮은 <b>그래플링·스피드</b>로 4주 루틴이 정해집니다</figcaption>
+    </figure>
+
+    <label class="field" for="name">이름 <small>(선택)</small></label>
+    <input id="name" name="name" type="text" autocomplete="name" maxlength="30" placeholder="예: 홍길동">
+    <label class="field" for="email">진단표를 받을 메일 주소</label>
+    <input id="email" name="email" type="email" autocomplete="email" placeholder="메일 주소를 입력하세요" required>
+
+    <fieldset class="consent">
+      <label for="agree-required">
+        <input type="checkbox" id="agree-required" name="agree-required" required>
+        <span><b>[필수]</b> 개인정보 수집·이용에 동의합니다</span>
+      </label>
+      <details>
+        <summary>내용 보기</summary>
+        <table>
+          <tr><th>항목</th><td>메일 주소, 이름(입력한 경우)</td></tr>
+          <tr><th>목적</th><td>자가진단표·보강 루틴 발송</td></tr>
+          <tr><th>보유 기간</th><td>발송 후 30일, 이후 파기</td></tr>
+        </table>
+        <p>동의하지 않으셔도 되지만, 그러면 자료를 보내 드릴 수 없습니다.</p>
+      </details>
+      <label for="agree-ads">
+        <input type="checkbox" id="agree-ads" name="agree-ads">
+        <span><b>[선택]</b> 4주 동안 주 1회 루틴 점검 메일과 OctaLink 소식을 받겠습니다 (광고성 정보 수신 동의)</span>
+      </label>
+      <details>
+        <summary>내용 보기</summary>
+        <table>
+          <tr><th>항목</th><td>메일 주소, 이름(입력한 경우)</td></tr>
+          <tr><th>목적</th><td>루틴 점검 메일, 새 기능·혜택 안내</td></tr>
+          <tr><th>보유 기간</th><td>수신 거부할 때까지</td></tr>
+        </table>
+        <p>선택하지 않아도 자료는 그대로 받으실 수 있습니다.</p>
+      </details>
+    </fieldset>
+
+    <button type="submit">자가진단표 받기</button>
+    <p class="fine">입력하신 메일로 바로 보내 드립니다. 메일 아래쪽 링크로 언제든 수신을 거부할 수 있습니다.</p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="inside">
+    <h2>받으시는 것</h2>
+    <div class="spec">
+      <div><strong>18문항</strong><span>축마다 3문항, 1~5점으로 답하는 자가진단표</span></div>
+      <div><strong>육각형</strong><span>점수를 옮겨 그리는 기록지 한 장</span></div>
+      <div><strong>4주 루틴</strong><span>가장 낮은 두 축에 맞춘 보강 운동</span></div>
+      <div><strong>주 3회·20분</strong><span>수업 없는 날 집이나 공원에서</span></div>
+    </div>
+    <ol class="steps">
+      <li><div><b>진단</b> — 18문항에 솔직하게 답하고 축별 점수를 더합니다.</div></li>
+      <li><div><b>그리기</b> — 육각형 기록지에 점수를 옮기면 내 스킬셋이 보입니다.</div></li>
+      <li><div><b>보강</b> — 가장 낮은 두 축의 루틴만 4주 동안 합니다.</div></li>
+      <li><div><b>다시 재기</b> — 4주 뒤 같은 표로 다시 재서 모양이 어떻게 바뀌었는지 봅니다.</div></li>
+    </ol>
+    <p class="bridge">OctaLink 앱을 쓰는 체육관에서는 코치님이 같은 여섯 축으로 실력을 평가해 프로필에 육각형으로 남겨 줍니다.</p>
+  </section>
+</main>
+
+<footer>
+  <span>© Unbound Apex Systems · OctaLink</span>
+  <a href="../../privacy-policy.html">개인정보처리방침</a>
+  <a href="../../terms.html">이용약관</a>
+</footer>
+
+<script src="squeeze.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>리드 마그넷 인스타그램 이미지</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+  /* ?p=1|2|3 & story(1080×1920) | feed(1080×1350)
+     브랜드 다크·레드 캔버스(Ink #0B0B0F · Blood #C8102E · Bone #F5F2EC) 위에 리드 마그넷 실물 하나씩 */
+  :root { --ink: #0B0B0F; --blood: #C8102E; --bone: #F5F2EC; --muted: #A3A3AB; --dim: #75757F; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--ink); }
+  body { font-family: "Noto Sans KR", sans-serif; color: var(--bone); word-break: keep-all; }
+
+  .canvas {
+    width: 1080px; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(900px 700px at 8% -8%, rgba(200,16,46,0.24), transparent 60%),
+      radial-gradient(700px 600px at 110% 105%, rgba(200,16,46,0.10), transparent 60%),
+      var(--ink);
+  }
+  /* 스토리: 위 230px은 프로필 줄, 아래 300px은 링크 스티커 + 답장 칸 자리로 비움 */
+  .story { height: 1920px; padding: 230px 90px 0; }
+  .feed { height: 1350px; padding: 78px 90px 76px; }
+
+  .brand { display: flex; justify-content: space-between; align-items: baseline; font-size: 30px; }
+  .brand b { font-weight: 900; letter-spacing: 0.02em; }
+  .brand b span { color: var(--blood); }
+  .brand small { font-size: 28px; font-weight: 500; color: var(--dim); }
+  .eyebrow { margin-top: 52px; font-size: 32px; font-weight: 700; letter-spacing: 0.06em; color: var(--blood); }
+  .feed .eyebrow { margin-top: 40px; font-size: 28px; }
+  h1 {
+    font-family: "Black Han Sans", "Noto Sans KR", sans-serif;
+    font-weight: 400; line-height: 1.1; margin-top: 18px;
+  }
+  .feed h1 { font-size: 88px; }
+  h1 em { font-style: normal; color: var(--blood); }
+
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .feed .obj { zoom: 0.76; }
+
+  .cta { font-size: 40px; font-weight: 700; display: flex; align-items: center; gap: 16px; }
+  .cta b { color: var(--blood); }
+  .cta .arrow { font-size: 44px; color: var(--blood); line-height: 1; }
+  .story .cta { margin-top: 40px; }
+  .story.p1 .obj { zoom: 0.93; }
+  .slot { height: 300px; flex: none; }
+  .foot { display: flex; justify-content: space-between; align-items: center; }
+  .pill { font-size: 32px; font-weight: 900; background: var(--blood); color: #fff; border-radius: 999px; padding: 16px 34px; }
+  .tag { font-size: 26px; color: var(--dim); }
+
+  /* 1 — 체크리스트 종이 한 장 */
+  .paper {
+    position: relative; width: 700px;
+    background: var(--bone); color: var(--ink);
+    border-radius: 6px; padding: 40px 46px 42px;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 40px 90px rgba(0,0,0,0.55), 0 0 120px rgba(200,16,46,0.16);
+  }
+  .paper .kind { display: inline-block; font-size: 20px; font-weight: 700; color: var(--blood); border: 2px solid var(--blood); border-radius: 6px; padding: 2px 10px; }
+  .paper h2 { font-size: 38px; font-weight: 900; margin-top: 12px; letter-spacing: -0.01em; }
+  .paper ul { list-style: none; padding: 0; margin-top: 20px; display: grid; gap: 11px; }
+  .paper .ph { font-size: 21px; font-weight: 700; color: var(--blood); letter-spacing: 0.04em; margin-top: 10px; border-bottom: 2px solid #DED8CC; padding-bottom: 6px; }
+  .paper .ph:first-child { margin-top: 0; }
+  .paper li.it { display: flex; gap: 16px; align-items: center; font-size: 27px; font-weight: 500; }
+  .paper li.it i { flex: none; width: 28px; height: 28px; border: 3px solid var(--ink); border-radius: 5px; }
+  .stamp {
+    position: absolute; top: -34px; right: -30px;
+    width: 128px; height: 128px; border-radius: 50%;
+    background: var(--blood); color: #fff;
+    display: grid; place-items: center; text-align: center;
+    font-family: "Black Han Sans", sans-serif; font-size: 36px; line-height: 1.05;
+    transform: rotate(10deg);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+
+  /* 2 — 육각형 자가진단 */
+  .radar { display: grid; justify-items: center; gap: 22px; }
+  .radar svg { width: 840px; height: auto; display: block; }
+  .radar figcaption { font-size: 28px; color: var(--muted); }
+  .radar figcaption b { color: var(--bone); }
+  .chips { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .chip { font-size: 27px; font-weight: 700; padding: 10px 22px; border-radius: 999px; border: 2px solid rgba(245,242,236,0.25); }
+  .chip.r { background: var(--blood); border-color: var(--blood); }
+
+  /* 3 — 교류전 서류 네 장(뒤에서부터 날짜순) */
+  .docs { width: 800px; display: flex; flex-direction: column; }
+  .doc {
+    color: var(--ink); border-radius: 14px; padding: 24px 32px 26px;
+    box-shadow: 0 -10px 30px rgba(0,0,0,0.35);
+  }
+  .doc + .doc { margin-top: -16px; }
+  .doc:nth-child(1) { background: #D9D4CA; margin-inline: 42px; }
+  .doc:nth-child(2) { background: #E3DED5; margin-inline: 28px; }
+  .doc:nth-child(3) { background: #ECE8E0; margin-inline: 14px; }
+  .doc:nth-child(4) { background: var(--bone); padding-bottom: 30px; box-shadow: 0 -10px 30px rgba(0,0,0,0.35), 0 40px 90px rgba(0,0,0,0.5); }
+  .doc header { display: flex; align-items: center; gap: 18px; }
+  .when { flex: none; font-size: 22px; font-weight: 700; padding: 4px 14px; border-radius: 999px; border: 2px solid #8E897F; color: #4A4740; font-variant-numeric: tabular-nums; }
+  .doc:nth-child(4) .when { background: var(--blood); border-color: var(--blood); color: #fff; }
+  .doc h2 { font-size: 32px; font-weight: 900; letter-spacing: -0.01em; }
+  .rows { margin-top: 20px; display: grid; gap: 0; }
+  .rows div { display: flex; justify-content: space-between; align-items: baseline; font-size: 26px; font-weight: 500; padding: 11px 0; border-top: 2px solid #DED8CC; }
+  .rows span { font-size: 22px; color: #8E897F; }
+  .rows span::after { content: ""; display: inline-block; width: 120px; border-bottom: 2px solid #C9C3B7; margin-left: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const p = q.get('p') || '1';
+  const mode = q.has('feed') ? 'feed' : 'story';
+
+  const PAGES = {
+    '1': {
+      eyebrow: '무료 체크리스트 · 입관 6개월 이하',
+      h1: '첫 스파링,<br><em>얻어맞고만</em><br>끝나지 않게',
+      size: 124,
+      obj: `
+        <div class="paper">
+          <div class="stamp">무료<br>PDF</div>
+          <span class="kind">PDF 1장</span>
+          <h2>첫 스파링 생존 체크리스트</h2>
+          <ul>
+            <li class="ph">들어가기 전</li>
+            <li class="it"><i></i>마우스피스 물고 숨 쉬어 보기</li>
+            <li class="it"><i></i>상대와 강도를 먼저 정하는 한 마디</li>
+            <li class="ph">링 안에서</li>
+            <li class="it"><i></i>숨을 참지 않는 법</li>
+            <li class="it"><i></i>맞았을 때 등 돌리지 않기</li>
+            <li class="it"><i></i>쉬는 시간에 할 일</li>
+            <li class="it"><i></i>"그만"을 말해도 되는 순간</li>
+            <li class="ph">끝나고 바로</li>
+            <li class="it"><i></i>잊기 전에 적어 둘 세 가지</li>
+          </ul>
+        </div>`,
+    },
+    '2': {
+      eyebrow: '무료 자가진단 · 18문항 · 5분',
+      h1: '열심히 나오는데<br>늘지 않는다면,<br><em>약점</em>부터 보세요',
+      size: 108,
+      obj: `
+        <figure class="radar">
+          <svg viewBox="-50 8 400 290" role="img" aria-label="예시 진단 결과 육각형: 그래플링과 스피드가 가장 낮음">
+            <g fill="none" stroke="rgba(245,242,236,0.18)" stroke-width="1">
+              <polygon points="150,50 236.6,100 236.6,200 150,250 63.4,200 63.4,100"/>
+              <polygon points="150,83.3 207.8,116.7 207.8,183.3 150,216.7 92.2,183.3 92.2,116.7"/>
+              <polygon points="150,116.7 178.9,133.3 178.9,166.7 150,183.3 121.1,166.7 121.1,133.3"/>
+              <line x1="150" y1="150" x2="150" y2="50"/><line x1="150" y1="150" x2="236.6" y2="100"/>
+              <line x1="150" y1="150" x2="236.6" y2="200"/><line x1="150" y1="150" x2="150" y2="250"/>
+              <line x1="150" y1="150" x2="63.4" y2="200"/><line x1="150" y1="150" x2="63.4" y2="100"/>
+            </g>
+            <polygon points="150,80 184.6,130 215,187.5 150,210 80.7,190 111,127.5"
+                     fill="rgba(245,242,236,0.10)" stroke="#F5F2EC" stroke-width="2" stroke-linejoin="round"/>
+            <g fill="#F5F2EC">
+              <circle cx="150" cy="80" r="3.5"/><circle cx="215" cy="187.5" r="3.5"/>
+              <circle cx="150" cy="210" r="3.5"/><circle cx="80.7" cy="190" r="3.5"/>
+            </g>
+            <g fill="#C8102E" stroke="#0B0B0F" stroke-width="2">
+              <circle cx="184.6" cy="130" r="6.5"/><circle cx="111" cy="127.5" r="6.5"/>
+            </g>
+            <g font-family="Noto Sans KR, sans-serif" font-size="15" font-weight="700">
+              <text x="150" y="32" text-anchor="middle" fill="#F5F2EC">타격</text>
+              <text x="248" y="92" text-anchor="start" fill="#C8102E">그래플링</text>
+              <text x="248" y="216" text-anchor="start" fill="#F5F2EC">체력</text>
+              <text x="150" y="282" text-anchor="middle" fill="#F5F2EC">기술</text>
+              <text x="52" y="216" text-anchor="end" fill="#F5F2EC">정신력</text>
+              <text x="52" y="92" text-anchor="end" fill="#C8102E">스피드</text>
+            </g>
+          </svg>
+          <figcaption>예시 결과 — <b>가장 낮은 두 축</b>만 4주 보강</figcaption>
+          <div class="chips"><span class="chip r">18문항 자가진단</span><span class="chip">육각형 기록지</span><span class="chip">4주 루틴</span></div>
+        </figure>`,
+    },
+    '3': {
+      eyebrow: '관장님을 위한 무료 운영 키트',
+      h1: '옆 체육관과<br><em>첫 교류전</em>,<br>이 순서대로',
+      size: 124,
+      obj: `
+        <div class="docs">
+          <section class="doc"><header><span class="when">3주 전</span><h2>제안 문자·메일 예문</h2></header></section>
+          <section class="doc"><header><span class="when">2주 전</span><h2>규칙 합의표</h2></header></section>
+          <section class="doc"><header><span class="when">1주 전</span><h2>참가 동의서·안전 수칙</h2></header></section>
+          <section class="doc"><header><span class="when">당일</span><h2>당일 진행표</h2></header>
+            <div class="rows">
+              <div>몸풀기<span>담당</span></div>
+              <div>매칭 발표<span>담당</span></div>
+              <div>라운드 운영<span>담당</span></div>
+              <div>정리 인사<span>담당</span></div>
+            </div>
+          </section>
+        </div>`,
+    },
+  };
+
+  const d = PAGES[p] || PAGES['1'];
+  const brand = `<div class="brand"><b>Octa<span>Link</span></b><small>@octalink_mma</small></div>`;
+  const head = `<div class="eyebrow">${d.eyebrow}</div><h1${mode === 'story' ? ` style="font-size:${d.size}px"` : ''}>${d.h1}</h1>`;
+  const stage = `<div class="stage"><div class="obj">${d.obj}</div></div>`;
+  const bottom = mode === 'story'
+    ? `<div class="cta">아래 링크에서 <b>무료로 받기</b><span class="arrow">↓</span></div><div class="slot"></div>`
+    : `<div class="foot"><span class="pill">프로필 링크에서 무료로 받기</span><span class="tag">개인의 성장, 함께하는 진화</span></div>`;
+  document.getElementById('root').innerHTML = `<div class="canvas ${mode} p${p}">${brand}${head}${stage}${bottom}</div>`;
+</script>
+</body>
+</html>
