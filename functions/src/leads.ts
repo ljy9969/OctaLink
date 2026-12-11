@@ -10,7 +10,7 @@
  *   - [선택] 광고성 정보 수신 동의 — 동의하면 수신 거부할 때까지 보관. 체크하지 않은 재신청은 철회가 아니다.
  *   - 수신 동의 시 처리 결과(전송자·동의 일자·처리 결과)를 알린다 — 정보통신망법 §50⑦. 첫 발송 메일에 함께 넣는다.
  *   - 동의일부터 2년마다 동의 사실을 알린다 — 같은 법 시행령 §62의3. leadCleanup 이 매일 확인.
- *   - 메일의 "수신 거부·메일 주소 삭제" 링크는 문서를 바로 지운다(목적을 다했으므로 30일을 기다리지 않음).
+ *   - 메일의 "수신 거부 · 메일 주소 삭제" 링크는 문서를 바로 지운다(목적을 다했으므로 30일을 기다리지 않음).
  *   - Gmail 만 받는다(2026-12-11 사용자 지시) — 앱 비공개 테스트 테스터는 Google 계정이어야 해서.
  *   - [선택] 비공개 테스트 참여 동의 — 동의한 Gmail 만 Play Console 테스터 후보. 등록(registeredAt) 표시가 되면
  *     leadBetaInvite 가 설치 링크 메일을 보낸다. 동의 중에는 보관(수신 거부 시 삭제 + 관리자에게 테스터 목록 제외 알림).
@@ -287,10 +287,10 @@ function consentNotice(agreedAt: number): { text: string; html: string } {
 function footer(unsubUrl: string): { text: string; html: string } {
   return {
     text: [
-      `더 받지 않으려면(수신 거부·메일 주소 삭제): ${unsubUrl}`,
+      `더 받지 않으려면(수신 거부 · 메일 주소 삭제): ${unsubUrl}`,
       `${SENDER_NAME} · ${SENDER_ORG} · 문의 ${CONTACT_EMAIL}`,
     ].join("\n"),
-    html: `<a href="${esc(unsubUrl)}" style="color:#77767E">수신 거부·메일 주소 삭제</a><br>
+    html: `<a href="${esc(unsubUrl)}" style="color:#77767E">수신 거부 · 메일 주소 삭제</a><br>
 ${esc(SENDER_NAME)} · ${esc(SENDER_ORG)} · 문의 ${esc(CONTACT_EMAIL)}`,
   };
 }
@@ -301,7 +301,7 @@ export function deliveryMail(p: {
   betaReceived?: boolean;
 }): Mail {
   const m = MAGNETS[p.magnet];
-  const hello = p.name ? `${p.name} 님, ` : "";
+  const hello = p.name ? `${p.name}님, ` : "";
   const notice = p.consentAgreedAt != null ? consentNotice(p.consentAgreedAt) : null;
   const keep = notice || p.betaReceived ?
     "동의하신 내용이 있어, 메일 주소는 수신 거부하실 때까지 보관합니다." :
@@ -331,7 +331,7 @@ ${beta ? `<p style="margin:0 0 16px;padding:12px 14px;background:#FFFFFF;border:
 ${notice ? notice.html : ""}`,
     foot.html,
   );
-  return { subject: `[OctaLink] 신청하신 ${m.title}입니다`, text, html };
+  return { subject: `[OctaLink] 신청하신 ${m.title}입니다.`, text, html };
 }
 
 /** 비공개 테스트 설치 링크 — 테스터 목록에 등록된 뒤 보낸다(신청자가 동의한 안내, 광고 아님). */

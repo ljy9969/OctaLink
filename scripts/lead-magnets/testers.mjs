@@ -7,6 +7,7 @@
 //   node scripts/lead-magnets/testers.mjs registered a@gmail.com b@gmail.com
 //   node scripts/lead-magnets/testers.mjs registered --all-pending
 //        → Play Console 이메일 목록에 넣고 저장한 "뒤에" 실행(먼저 표시하면 설치 링크가 등록보다 먼저 간다)
+//   node scripts/lead-magnets/testers.mjs reinvite a@gmail.com  설치 링크 메일을 다시 보냄(이미 등록된 사람만 — "메일을 못 받았다"고 할 때)
 //   node scripts/lead-magnets/testers.mjs end-test [--yes]      테스트가 끝났을 때: 동의 기록 정리
 //        → 광고 수신 동의가 없으면 문서 삭제, 있으면 테스트 동의만 지움. --yes 없이 실행하면 건수만 보여 준다.
 //
@@ -53,6 +54,18 @@ async function markRegistered(ref) {
   });
 }
 
+async function markReinvite(ref) {
+  return admin.firestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return '신청 기록 없음';
+    const beta = betaOf(snap);
+    if (!beta.agreed) return '비공개 테스트 동의 안 함';
+    if (beta.registeredAt == null) return '아직 등록 표시 전 — registered 를 쓰세요';
+    tx.update(ref, { 'beta.registeredAt': Date.now(), 'beta.invitedAt': null });
+    return '설치 링크 메일 다시 보냄';
+  });
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 
 if (cmd === 'stats') {
@@ -83,6 +96,15 @@ if (cmd === 'stats') {
     process.exit(1);
   }
   for (const t of targets) console.log(`${t.label}: ${t.bad ?? await markRegistered(t.ref)}`);
+} else if (cmd === 'reinvite') {
+  if (!args.length) {
+    console.error('다시 보낼 Gmail 주소를 적어 주세요.');
+    process.exit(1);
+  }
+  for (const raw of args) {
+    const email = normalizeEmail(raw);
+    console.log(`${email}: ${await markReinvite(leads.doc(leadIdOf(email)))}`);
+  }
 } else if (cmd === 'end-test') {
   const docs = await agreedDocs();
   const drop = docs.filter((d) => !d.get('marketing.agreed'));
@@ -96,6 +118,6 @@ if (cmd === 'stats') {
     console.log('정리했습니다. Play Console 테스터 목록도 비우세요.');
   }
 } else {
-  console.error('사용: stats | pending | registered <Gmail…>|--all-pending | end-test [--yes]');
+  console.error('사용: stats | pending | registered <Gmail…>|--all-pending | reinvite <Gmail…> | end-test [--yes]');
   process.exit(2);
 }

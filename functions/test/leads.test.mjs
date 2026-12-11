@@ -163,15 +163,16 @@ test('수신 거부 링크 값: 문서 id + 임의 값, 형식이 다르면 거�
 test('deliveryMail: 이름 호칭·이스케이프, 동의했을 때만 처리 결과 안내, 광고 표기 없음', () => {
   const base = { magnet: 'six-axis', fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u?t=1&a=2' };
   const plain = deliveryMail({ ...base, name: null, consentAgreedAt: null });
-  assert.equal(plain.subject, '[OctaLink] 신청하신 육각형 자가진단표입니다');
+  assert.equal(plain.subject, '[OctaLink] 신청하신 육각형 자가진단표입니다.');
   assert.ok(!plain.text.includes('처리 결과'));
   assert.ok(plain.text.includes('30일 뒤 자동으로 지워집니다'));
   assert.ok(plain.html.includes('https://x/u?t=1&amp;a=2'));
   assert.ok(!plain.subject.includes('광고'));
 
   const named = deliveryMail({ ...base, name: '<b>홍</b>', consentAgreedAt: NOW });
-  assert.ok(named.text.startsWith('<b>홍</b> 님, 신청하신'));
-  assert.ok(named.html.includes('&lt;b&gt;홍&lt;/b&gt; 님, 신청하신'));
+  assert.ok(named.text.startsWith('<b>홍</b>님, 신청하신'));
+  assert.ok(named.html.includes('&lt;b&gt;홍&lt;/b&gt;님, 신청하신'));
+  assert.ok(named.text.includes('수신 거부 · 메일 주소 삭제') && named.html.includes('수신 거부 · 메일 주소 삭제'));
   assert.ok(!named.html.includes('<b>홍</b>'));
   assert.ok(named.text.includes('수신 동의 일자: 2026-12-11'));
   assert.ok(named.text.includes('수신 거부하실 때까지 보관'));
