@@ -1,0 +1,150 @@
+// 무료 자료(리드 마그넷) 신청 — 순수 로직 테스트. `npm test`(tsc 후 lib 대상 실행).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parseLeadRequest, planLead, markSent, leadIdOf, parseUnsubParam, unsubParam, tokenMatches,
+  deliveryMail, withdrawMail, reconfirmMail, unsubPage, kstDate,
+  RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
+} from '../lib/leads.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.UTC(2026, 11, 11, 3, 0, 0);
+const body = (o = {}) => ({ magnet: 'first-sparring', email: ' Kim@Example.COM ', agreeRequired: true, ...o });
+const req = (o = {}) => {
+  const r = parseLeadRequest(body(o));
+  assert.equal(r.ok, true);
+  return r.value;
+};
+
+test('parseLeadRequest: 메일 정리(소문자·공백), 선택 칸 정리, 광고 동의는 true 일 때만', () => {
+  const r = parseLeadRequest(body({ name: '  홍\n길동  ', agreeMarketing: 'yes' }));
+  assert.deepEqual(r, {
+    ok: true,
+    value: { magnet: 'first-sparring', email: 'kim@example.com', name: '홍 길동', gym: null, marketing: false, bot: false },
+  });
+  assert.equal(req({ agreeMarketing: true }).marketing, true);
+  assert.equal(req({ name: '   ' }).name, null);
+  assert.equal(req({ name: 'ㄱ'.repeat(80) }).name.length, 30);
+});
+
+test('parseLeadRequest: 체육관 이름은 운영 키트에서만 받는다', () => {
+  assert.equal(req({ gym: 'OO 종합격투기' }).gym, null);
+  assert.equal(req({ magnet: 'exchange-kit', gym: ' OO  종합격투기 ' }).gym, 'OO 종합격투기');
+});
+
+test('parseLeadRequest: 잘못된 요청 거절 — 자료 id, 메일 형식·머리글 주입, 필수 동의', () => {
+  assert.deepEqual(parseLeadRequest(null), { ok: false, code: 'bad_body' });
+  assert.deepEqual(parseLeadRequest([]), { ok: false, code: 'bad_body' });
+  assert.deepEqual(parseLeadRequest(body({ magnet: 'nope' })), { ok: false, code: 'bad_magnet' });
+  assert.deepEqual(parseLeadRequest(body({ magnet: 'toString' })), { ok: false, code: 'bad_magnet' });
+  for (const email of ['kim', 'kim@', 'kim@example', 'a@b.com\nBcc: x@y.com', 'a@b.com, c@d.com', '<a@b.com>', 'a b@c.com', 3]) {
+    assert.deepEqual(parseLeadRequest(body({ email })), { ok: false, code: 'bad_email' }, String(email));
+  }
+  assert.deepEqual(parseLeadRequest(body({ agreeRequired: 'true' })), { ok: false, code: 'consent_required' });
+});
+
+test('parseLeadRequest: 숨은 칸이 채워지면 bot', () => {
+  assert.equal(req({ website: 'http://spam' }).bot, true);
+  assert.equal(req({ website: '' }).bot, false);
+});
+
+test('planLead: 첫 신청(광고 동의 없음) → 발송, 30일 뒤 삭제 예정', () => {
+  const p = planLead(undefined, req({ name: '홍길동' }), NOW, 'tok');
+  assert.equal(p.action, 'send');
+  assert.equal(p.newlyAgreed, false);
+  assert.equal(p.doc.token, 'tok');
+  assert.equal(p.doc.name, '홍길동');
+  assert.equal(p.doc.createdAt, NOW);
+  assert.deepEqual(p.doc.magnets, { 'first-sparring': { requestedAt: NOW, sentAt: null } });
+  assert.equal(p.doc.marketing.agreed, false);
+  assert.equal(p.doc.deleteAfter, NOW + RETENTION_MS);
+});
+
+test('planLead: 같은 자료는 24시간 안에 다시 보내지 않고, 지나면 다시 보낸다', () => {
+  const first = markSent(planLead(undefined, req(), NOW, 'tok').doc, 'first-sparring', NOW);
+  assert.equal(planLead(first, req(), NOW + RESEND_COOLDOWN_MS - 1, 'x').action, 'already');
+  assert.equal(planLead(first, req(), NOW + RESEND_COOLDOWN_MS, 'x').action, 'send');
+  // 다른 자료는 바로 보낸다
+  assert.equal(planLead(first, req({ magnet: 'six-axis' }), NOW + 1, 'x').action, 'send');
+  // 기존 토큰은 바뀌지 않는다(이미 보낸 메일의 수신 거부 링크 유지)
+  assert.equal(planLead(first, req(), NOW + 1, 'other').doc.token, 'tok');
+});
+
+test('planLead: 광고 동의 새로 생기면 24시간 안이라도 처리 결과 안내를 위해 다시 보낸다', () => {
+  const first = markSent(planLead(undefined, req(), NOW, 'tok').doc, 'first-sparring', NOW);
+  const p = planLead(first, req({ agreeMarketing: true }), NOW + DAY / 2, 'x');
+  assert.equal(p.action, 'send');
+  assert.equal(p.newlyAgreed, true);
+  assert.equal(p.doc.marketing.agreed, true);
+  assert.equal(p.doc.marketing.agreedAt, NOW + DAY / 2);
+  assert.equal(p.doc.marketing.source, 'first-sparring');
+  assert.equal(p.doc.marketing.nextNoticeAt, NOW + DAY / 2 + RECONFIRM_EVERY_MS - RECONFIRM_LEAD_MS);
+  assert.equal(p.doc.deleteAfter, null);
+});
+
+test('planLead: 동의한 사람이 체크 없이 다시 신청해도 철회가 아니다, 이름은 비워 보내면 유지', () => {
+  const agreed = markSent(planLead(undefined, req({ agreeMarketing: true, name: '홍길동' }), NOW, 'tok').doc,
+    'first-sparring', NOW);
+  const p = planLead(agreed, req({ magnet: 'six-axis' }), NOW + 3 * DAY, 'x');
+  assert.equal(p.newlyAgreed, false);
+  assert.equal(p.doc.marketing.agreed, true);
+  assert.equal(p.doc.marketing.agreedAt, NOW);
+  assert.equal(p.doc.deleteAfter, null);
+  assert.equal(p.doc.name, '홍길동');
+});
+
+test('markSent: 발송 시각 기록, 동의 없으면 발송 30일 뒤 삭제', () => {
+  const p = planLead(undefined, req(), NOW, 'tok');
+  const d = markSent(p.doc, 'first-sparring', NOW + 5000);
+  assert.equal(d.magnets['first-sparring'].sentAt, NOW + 5000);
+  assert.equal(d.magnets['first-sparring'].requestedAt, NOW);
+  assert.equal(d.deleteAfter, NOW + 5000 + RETENTION_MS);
+});
+
+test('수신 거부 링크 값: 문서 id + 임의 값, 형식이 다르면 거절', () => {
+  const id = leadIdOf(' Kim@Example.com');
+  assert.equal(id, leadIdOf('kim@example.com'));
+  assert.match(id, /^[0-9a-f]{64}$/);
+  const token = 'AbCdEfGhIjKlMnOpQrStUvWx';
+  assert.deepEqual(parseUnsubParam(unsubParam(id, token)), { id, token });
+  for (const bad of [undefined, '', id, `${id}.short`, `${id.slice(1)}.${token}`, `${id}.${token}/x`, ['a']]) {
+    assert.equal(parseUnsubParam(bad), null, String(bad));
+  }
+  assert.equal(tokenMatches(token, token), true);
+  assert.equal(tokenMatches(token, token.slice(1)), false);
+  assert.equal(tokenMatches(token, token.replace('A', 'B')), false);
+});
+
+test('deliveryMail: 이름 호칭·이스케이프, 동의했을 때만 처리 결과 안내, 광고 표기 없음', () => {
+  const base = { magnet: 'six-axis', fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u?t=1&a=2' };
+  const plain = deliveryMail({ ...base, name: null, consentAgreedAt: null });
+  assert.equal(plain.subject, '[OctaLink] 신청하신 육각형 자가진단표입니다');
+  assert.ok(!plain.text.includes('처리 결과'));
+  assert.ok(plain.text.includes('30일 뒤 자동으로 지워집니다'));
+  assert.ok(plain.html.includes('https://x/u?t=1&amp;a=2'));
+  assert.ok(!plain.subject.includes('광고'));
+
+  const named = deliveryMail({ ...base, name: '<b>홍</b>', consentAgreedAt: NOW });
+  assert.ok(named.text.startsWith('<b>홍</b> 님, 신청하신'));
+  assert.ok(named.html.includes('&lt;b&gt;홍&lt;/b&gt; 님, 신청하신'));
+  assert.ok(!named.html.includes('<b>홍</b>'));
+  assert.ok(named.text.includes('수신 동의 일자: 2026-12-11'));
+  assert.ok(named.text.includes('수신 거부하실 때까지 보관'));
+});
+
+test('withdrawMail·reconfirmMail·unsubPage: 필수 안내 항목과 이스케이프', () => {
+  const w = withdrawMail(NOW);
+  assert.ok(w.text.includes('전송자: OctaLink(Unbound Apex Systems)'));
+  assert.ok(w.text.includes('수신 거부 일자: 2026-12-11'));
+  const r = reconfirmMail({ agreedAt: NOW - 700 * DAY, unsubUrl: 'https://x/u' });
+  assert.ok(r.text.includes('수신 동의 일자: 2025-01-10'));
+  assert.ok(r.text.includes('https://x/u'));
+  assert.ok(unsubPage('confirm', '?t="><script>').includes('?t=&quot;&gt;&lt;script&gt;'));
+  assert.ok(unsubPage('done-notified').includes('메일로도'));
+  assert.ok(!unsubPage('done').includes('메일로도'));
+});
+
+test('kstDate: 한국 시각 기준 날짜', () => {
+  assert.equal(kstDate(Date.UTC(2026, 11, 10, 15, 30)), '2026-12-11');
+  assert.equal(kstDate(Date.UTC(2026, 11, 10, 14, 59)), '2026-12-10');
+});

@@ -14,6 +14,9 @@ import {
 } from "./nearbyGyms";
 import { JwksCache, SetVerifyResult, kakaoUserIdOf, scopesOf, verifySet } from "./kakaoSet";
 
+// 무료 자료(리드 마그넷) 신청·수신 거부·정리 — docs/promo/squeeze 페이지용.
+export { leadSignup, leadUnsubscribe, leadCleanup } from "./leadFunctions";
+
 /**
  * YouTube Data API v3 key — `search.list` 호출용. Secret Manager 에 미리 저장 필요:
  *   firebase functions:secrets:set YOUTUBE_API_KEY
