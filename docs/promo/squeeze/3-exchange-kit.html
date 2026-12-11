@@ -85,8 +85,9 @@
     <input id="name" name="name" type="text" autocomplete="name" maxlength="30" placeholder="예: 홍길동">
     <label class="field" for="gym">체육관 이름 <small>(선택)</small></label>
     <input id="gym" name="gym" type="text" autocomplete="organization" maxlength="50" placeholder="예: OO 종합격투기">
-    <label class="field" for="email">키트를 받을 메일 주소</label>
-    <input id="email" name="email" type="email" autocomplete="email" placeholder="메일 주소를 입력하세요" required>
+    <label class="field" for="email">키트를 받을 Gmail 주소</label>
+    <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="예: name@gmail.com" aria-describedby="email-hint" required>
+    <p class="hint" id="email-hint">Gmail(@gmail.com)만 받습니다. 원하시면 같은 주소로 OctaLink 앱 비공개 테스트에 초대해 드려요.</p>
 
     <fieldset class="consent">
       <label for="agree-required">
@@ -96,7 +97,7 @@
       <details>
         <summary>내용 보기</summary>
         <table>
-          <tr><th>항목</th><td>메일 주소, 성함·체육관 이름(입력한 경우)</td></tr>
+          <tr><th>항목</th><td>Gmail 주소, 성함·체육관 이름(입력한 경우)</td></tr>
           <tr><th>목적</th><td>운영 키트 발송</td></tr>
           <tr><th>보유 기간</th><td>발송 후 30일, 이후 파기</td></tr>
         </table>
@@ -109,11 +110,24 @@
       <details>
         <summary>내용 보기</summary>
         <table>
-          <tr><th>항목</th><td>메일 주소, 성함·체육관 이름(입력한 경우)</td></tr>
+          <tr><th>항목</th><td>Gmail 주소, 성함·체육관 이름(입력한 경우)</td></tr>
           <tr><th>목적</th><td>운영 팁, 새 기능·혜택 안내</td></tr>
           <tr><th>보유 기간</th><td>수신 거부할 때까지</td></tr>
         </table>
         <p>선택하지 않아도 키트는 그대로 받으실 수 있습니다.</p>
+      </details>
+      <label for="agree-beta">
+        <input type="checkbox" id="agree-beta" name="agree-beta">
+        <span><b>[선택]</b> OctaLink 앱 비공개 테스트에 참여하겠습니다 (안드로이드)</span>
+      </label>
+      <details>
+        <summary>내용 보기</summary>
+        <table>
+          <tr><th>항목</th><td>Gmail 주소, 성함(입력한 경우)</td></tr>
+          <tr><th>목적</th><td>Google Play 비공개 테스트 테스터 등록, 설치 링크 안내</td></tr>
+          <tr><th>보유 기간</th><td>테스트가 끝나거나 수신 거부할 때까지</td></tr>
+        </table>
+        <p>테스터로 등록할 때 Gmail 주소를 Google Play Console 테스터 목록에 넣습니다. 선택하지 않아도 키트는 그대로 받으실 수 있습니다.</p>
       </details>
     </fieldset>
 

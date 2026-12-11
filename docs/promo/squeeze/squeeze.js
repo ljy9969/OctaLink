@@ -2,6 +2,7 @@
 // 폼의 data-magnet(자료 id)·data-thing(자료 이름)을 읽어 Cloud Functions leadSignup 으로 보낸다.
 // LEAD_ENDPOINT 가 비어 있으면 예시 모드: 맨 위에 안내 띠를 붙이고 아무 데도 보내지 않는다.
 // 운영 전환: leadSignup 배포 뒤 아래 주소만 채우면 된다(안내 띠는 자동으로 빠짐).
+// Gmail 만 받는다 — 같은 주소를 Google Play 비공개 테스트 테스터로 등록하기 때문(서버도 같은 검사를 한다).
 (() => {
   const LEAD_ENDPOINT = 'https://asia-northeast3-octalink-28088.cloudfunctions.net/leadSignup';
 
@@ -32,6 +33,9 @@
     status.textContent = text;
   };
   const value = (name) => (form.elements[name] ? form.elements[name].value.trim() : '');
+  const checked = (name) => Boolean(form.elements[name] && form.elements[name].checked);
+  const isGmail = (address) => /@(gmail|googlemail)\.com$/i.test(address);
+  const GMAIL_ONLY = 'Gmail 주소(@gmail.com)만 받습니다. Gmail 주소로 다시 입력해 주세요.';
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -40,6 +44,11 @@
     const address = email.value.trim();
     if (!address || !email.checkValidity()) {
       say('err', '메일 주소를 다시 확인해 주세요.');
+      email.focus();
+      return;
+    }
+    if (!isGmail(address)) {
+      say('err', GMAIL_ONLY);
       email.focus();
       return;
     }
@@ -65,7 +74,8 @@
           name: value('name'),
           gym: value('gym'),
           agreeRequired: true,
-          agreeMarketing: form.elements['agree-ads'].checked,
+          agreeMarketing: checked('agree-ads'),
+          agreeBeta: checked('agree-beta'),
           website: trap.value,
         }),
       });
@@ -76,6 +86,8 @@
           : `보냈습니다. ${address} 메일함을 확인해 주세요. 몇 분 안에 안 보이면 스팸함도 봐 주세요.`);
       } else if (data.code === 'bad_email') {
         say('err', '메일 주소를 다시 확인해 주세요.');
+      } else if (data.code === 'not_gmail') {
+        say('err', GMAIL_ONLY);
       } else if (data.code === 'rate' || data.code === 'busy') {
         say('err', '지금은 요청이 많아요. 잠시 뒤에 다시 시도해 주세요.');
       } else {

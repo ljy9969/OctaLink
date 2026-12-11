@@ -80,6 +80,7 @@ input[type="email"], input[type="text"] {
   padding: 13px 14px;
 }
 input[type="email"]::placeholder, input[type="text"]::placeholder { color: #8D8D96; }
+.hint { margin-top: -6px; font-size: 12px; line-height: 1.6; color: var(--muted); }
 input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
   outline: 2px solid var(--blood); outline-offset: 2px;
 }
@@ -132,6 +133,8 @@ footer a { color: var(--muted); }
   .wrap {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     grid-template-areas: "brand brand" "hero card" "inside card";
+    /* 오른쪽 카드가 왼쪽보다 길면 남는 높이를 마지막 줄(받으시는 것 아래)이 가져간다 — 제목과 본문 사이가 벌어지지 않게 */
+    grid-template-rows: auto auto 1fr;
     column-gap: 64px;
     padding-top: 36px;
   }

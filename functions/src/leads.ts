@@ -11,6 +11,9 @@
  *   - 수신 동의 시 처리 결과(전송자·동의 일자·처리 결과)를 알린다 — 정보통신망법 §50⑦. 첫 발송 메일에 함께 넣는다.
  *   - 동의일부터 2년마다 동의 사실을 알린다 — 같은 법 시행령 §62의3. leadCleanup 이 매일 확인.
  *   - 메일의 "수신 거부·메일 주소 삭제" 링크는 문서를 바로 지운다(목적을 다했으므로 30일을 기다리지 않음).
+ *   - Gmail 만 받는다(2026-12-11 사용자 지시) — 앱 비공개 테스트 테스터는 Google 계정이어야 해서.
+ *   - [선택] 비공개 테스트 참여 동의 — 동의한 Gmail 만 Play Console 테스터 후보. 등록(registeredAt) 표시가 되면
+ *     leadBetaInvite 가 설치 링크 메일을 보낸다. 동의 중에는 보관(수신 거부 시 삭제 + 관리자에게 테스터 목록 제외 알림).
  */
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 
@@ -19,6 +22,10 @@ export const ALLOWED_ORIGINS = ["https://ljy9969.github.io"];
 export const SENDER_NAME = "OctaLink";
 export const SENDER_ORG = "Unbound Apex Systems";
 export const CONTACT_EMAIL = "qqyun15@naver.com";
+export const APP_PACKAGE = "com.unboundapex.octalink";
+/** Play 비공개 테스트 참여 주소 — Play Console 의 테스터 참여 링크와 같아야 한다. */
+export const TESTING_URL = `https://play.google.com/apps/testing/${APP_PACKAGE}`;
+export const STORE_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE}`;
 
 const DAY = 24 * 60 * 60 * 1000;
 export const RETENTION_MS = 30 * DAY;
@@ -59,14 +66,21 @@ export interface LeadRequest {
   name: string | null;
   gym: string | null;
   marketing: boolean;
+  /** [선택] 비공개 테스트 참여(Play Console 테스터 등록·설치 링크 안내) 동의 */
+  beta: boolean;
   /** 숨은 입력칸(website)이 채워짐 — 사람은 볼 수 없는 칸이라 자동 입력기로 본다. 저장·발송 없이 성공처럼 응답. */
   bot: boolean;
 }
-export type LeadErrorCode = "bad_body" | "bad_magnet" | "bad_email" | "consent_required";
+export type LeadErrorCode = "bad_body" | "bad_magnet" | "bad_email" | "not_gmail" | "consent_required";
 export type ParseResult = { ok: true; value: LeadRequest } | { ok: false; code: LeadErrorCode };
 
 // 메일 머리글을 깨뜨릴 수 있는 문자(공백·제어문자·쉼표·꺾쇠·따옴표 등)는 받지 않는다.
 const EMAIL_RE = /^[^\s@,;:<>()[\]\\"']+@[^\s@,;:<>()[\]\\"']+\.[^\s@,;:<>()[\]\\"']{2,}$/;
+
+/** Gmail 만(@gmail.com, 같은 Gmail 인 @googlemail.com). */
+export function isGmail(email: string): boolean {
+  return /@(gmail|googlemail)\.com$/.test(email);
+}
 
 export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
@@ -96,6 +110,7 @@ export function parseLeadRequest(body: unknown): ParseResult {
   if (typeof b.email !== "string") return { ok: false, code: "bad_email" };
   const email = normalizeEmail(b.email);
   if (!isValidEmail(email)) return { ok: false, code: "bad_email" };
+  if (!isGmail(email)) return { ok: false, code: "not_gmail" };
   if (b.agreeRequired !== true) return { ok: false, code: "consent_required" };
   return {
     ok: true,
@@ -105,6 +120,7 @@ export function parseLeadRequest(body: unknown): ParseResult {
       name: cleanText(b.name, NAME_MAX),
       gym: b.magnet === "exchange-kit" ? cleanText(b.gym, GYM_MAX) : null,
       marketing: b.agreeMarketing === true,
+      beta: b.agreeBeta === true,
       bot: typeof b.website === "string" && b.website.trim() !== "",
     },
   };
@@ -142,6 +158,17 @@ export interface Marketing {
   nextNoticeAt: number | null;
 }
 
+export interface Beta {
+  agreed: boolean;
+  agreedAt: number | null;
+  source: MagnetId | null;
+  /** 관리자가 Play Console 테스터 목록에 넣었다고 표시한 시각(testers.mjs registered) */
+  registeredAt: number | null;
+  /** 설치 링크 메일을 보낸 시각 */
+  invitedAt: number | null;
+}
+export const NO_BETA: Beta = { agreed: false, agreedAt: null, source: null, registeredAt: null, invitedAt: null };
+
 export interface LeadDoc {
   email: string;
   name: string | null;
@@ -150,7 +177,9 @@ export interface LeadDoc {
   createdAt: number;
   magnets: Partial<Record<MagnetId, { requestedAt: number; sentAt: number | null }>>;
   marketing: Marketing;
-  /** 이 시각이 지나면 leadCleanup 이 지운다. null = 광고 수신 동의 중(수신 거부할 때까지 보관). */
+  /** 예전 문서엔 없을 수 있다 — 읽을 때 NO_BETA 로 채운다. */
+  beta?: Beta;
+  /** 이 시각이 지나면 leadCleanup 이 지운다. null = 광고 수신 또는 비공개 테스트 동의 중(수신 거부할 때까지 보관). */
   deleteAfter: number | null;
 }
 
@@ -160,7 +189,12 @@ export interface Plan {
   action: "send" | "already";
   /** 이번 신청으로 광고 수신 동의가 새로 생김 → 발송 메일에 처리 결과 안내를 넣는다. */
   newlyAgreed: boolean;
+  /** 이번 신청으로 비공개 테스트 참여 동의가 새로 생김 → 발송 메일에 접수 안내를 넣는다. */
+  newlyBeta: boolean;
 }
+
+/** 동의가 하나라도 살아 있으면 30일 파기 대상이 아니다. */
+const keeps = (d: LeadDoc) => d.marketing.agreed || (d.beta ?? NO_BETA).agreed;
 
 /** 신청 한 건을 반영한 다음 문서 상태와 할 일. 발송에 성공하면 markSent 로 sentAt·보관 기한을 확정한다. */
 export function planLead(prev: LeadDoc | undefined, req: LeadRequest, now: number, token: string): Plan {
@@ -175,6 +209,9 @@ export function planLead(prev: LeadDoc | undefined, req: LeadRequest, now: numbe
     deleteAfter: null,
   };
   const newlyAgreed = req.marketing && !base.marketing.agreed;
+  const baseBeta = base.beta ?? NO_BETA;
+  const newlyBeta = req.beta && !baseBeta.agreed;
+  const beta: Beta = newlyBeta ? { ...NO_BETA, agreed: true, agreedAt: now, source: req.magnet } : baseBeta;
   const marketing: Marketing = newlyAgreed ? {
     agreed: true,
     agreedAt: now,
@@ -184,7 +221,7 @@ export function planLead(prev: LeadDoc | undefined, req: LeadRequest, now: numbe
 
   const last = base.magnets[req.magnet];
   const recentlySent = last?.sentAt != null && now - last.sentAt < RESEND_COOLDOWN_MS;
-  const action = recentlySent && !newlyAgreed ? "already" : "send";
+  const action = recentlySent && !newlyAgreed && !newlyBeta ? "already" : "send";
 
   const doc: LeadDoc = {
     ...base,
@@ -196,9 +233,11 @@ export function planLead(prev: LeadDoc | undefined, req: LeadRequest, now: numbe
       [req.magnet]: { requestedAt: now, sentAt: last?.sentAt ?? null },
     },
     marketing,
-    deleteAfter: marketing.agreed ? null : Math.max(base.deleteAfter ?? 0, now + RETENTION_MS),
+    beta,
+    deleteAfter: null,
   };
-  return { doc, action, newlyAgreed };
+  doc.deleteAfter = keeps(doc) ? null : Math.max(base.deleteAfter ?? 0, now + RETENTION_MS);
+  return { doc, action, newlyAgreed, newlyBeta };
 }
 
 export function markSent(doc: LeadDoc, magnet: MagnetId, now: number): LeadDoc {
@@ -206,7 +245,7 @@ export function markSent(doc: LeadDoc, magnet: MagnetId, now: number): LeadDoc {
   return {
     ...doc,
     magnets: { ...doc.magnets, [magnet]: { requestedAt: m?.requestedAt ?? now, sentAt: now } },
-    deleteAfter: doc.marketing.agreed ? null : Math.max(doc.deleteAfter ?? 0, now + RETENTION_MS),
+    deleteAfter: keeps(doc) ? null : Math.max(doc.deleteAfter ?? 0, now + RETENTION_MS),
   };
 }
 
@@ -260,19 +299,24 @@ ${esc(SENDER_NAME)} · ${esc(SENDER_ORG)} · 문의 ${esc(CONTACT_EMAIL)}`,
 /** 자료 발송 메일 — 신청한 자료를 전하는 메일이라 광고가 아니다. 상품 홍보 문구를 넣지 않는다. */
 export function deliveryMail(p: {
   magnet: MagnetId; name: string | null; fileUrl: string; unsubUrl: string; consentAgreedAt: number | null;
+  betaReceived?: boolean;
 }): Mail {
   const m = MAGNETS[p.magnet];
   const hello = p.name ? `${p.name} 님, ` : "";
   const notice = p.consentAgreedAt != null ? consentNotice(p.consentAgreedAt) : null;
-  const keep = notice ?
-    "광고성 정보 수신에 동의하셔서, 메일 주소는 수신 거부하실 때까지 보관합니다." :
+  const keep = notice || p.betaReceived ?
+    "동의하신 내용이 있어, 메일 주소는 수신 거부하실 때까지 보관합니다." :
     "메일 주소는 오늘부터 30일 뒤 자동으로 지워집니다.";
+  const beta = p.betaReceived ?
+    "OctaLink 앱 비공개 테스트 참여 신청도 접수했습니다. 테스터 등록이 끝나면 설치 링크를 이 Gmail 로 보내 드립니다(안드로이드 전용)." :
+    "";
   const foot = footer(p.unsubUrl);
   const text = [
     `${hello}신청하신 ${m.title}입니다.`,
     "",
     `내려받기: ${p.fileUrl}`,
     "",
+    ...(beta ? [beta, ""] : []),
     "직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다.",
     keep,
     ...(notice ? ["", notice.text] : []),
@@ -283,11 +327,43 @@ export function deliveryMail(p: {
     `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(hello)}신청하신 ${esc(m.title)}입니다.</p>
 <p style="margin:0 0 22px;color:#55545C">아래 버튼을 누르면 내려받을 수 있습니다.</p>
 <p style="margin:0 0 22px"><a href="${esc(p.fileUrl)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">${esc(m.thing)} 내려받기</a></p>
+${beta ? `<p style="margin:0 0 16px;padding:12px 14px;background:#FFFFFF;border:1px solid #DDD7CC;border-radius:8px">${esc(beta)}</p>` : ""}
 <p style="margin:0;font-size:13px;color:#55545C">직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다. ${esc(keep)}</p>
 ${notice ? notice.html : ""}`,
     foot.html,
   );
   return { subject: `[OctaLink] 신청하신 ${m.title}입니다`, text, html };
+}
+
+/** 비공개 테스트 설치 링크 — 테스터 목록에 등록된 뒤 보낸다(신청자가 동의한 안내, 광고 아님). */
+export function inviteMail(p: { name: string | null; unsubUrl: string }): Mail {
+  const hello = p.name ? `${p.name} 님, ` : "";
+  const steps = [
+    "1. 이 Gmail 계정으로 로그인한 안드로이드 폰에서 아래 '테스트 참여' 링크를 엽니다.",
+    "2. '테스터 되기'를 누릅니다.",
+    "3. 이어서 나오는 Play 스토어 링크에서 OctaLink 를 설치합니다.",
+  ];
+  const foot = footer(p.unsubUrl);
+  return {
+    subject: "[OctaLink] 비공개 테스트 설치 링크입니다",
+    text: [`${hello}OctaLink 앱 비공개 테스트에 테스터로 등록했습니다.`, "", ...steps, "",
+      `테스트 참여: ${TESTING_URL}`, `Play 스토어: ${STORE_URL}`, "",
+      "아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.", "", foot.text].join("\n"),
+    html: layout(
+      `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(hello)}비공개 테스트에 등록했습니다</p>
+<p style="margin:0 0 14px;color:#55545C">${steps.map(esc).join("<br>")}</p>
+<p style="margin:0 0 12px"><a href="${esc(TESTING_URL)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">테스트 참여</a></p>
+<p style="margin:0 0 14px"><a href="${esc(STORE_URL)}" style="color:#C8102E">Play 스토어에서 OctaLink 열기</a></p>
+<p style="margin:0;font-size:13px;color:#55545C">아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.</p>`,
+      foot.html,
+    ),
+  };
+}
+
+/** 관리자 알림 — 테스터로 등록된 사람이 수신 거부하면 Play Console 목록에서 빼야 한다. */
+export function adminRemoveTesterMail(email: string): Mail {
+  const t = `비공개 테스트 동의자가 수신 거부했습니다. Play Console 비공개 테스트 이메일 목록에서 이 주소를 빼 주세요: ${email}`;
+  return { subject: "[OctaLink 관리] 테스터 목록에서 빼 주세요", text: t, html: layout(`<p>${esc(t)}</p>`, "") };
 }
 
 /** 수신 거부 처리 결과 안내 — 정보통신망법 §50⑦. */

@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseLeadRequest, planLead, markSent, leadIdOf, parseUnsubParam, unsubParam, tokenMatches,
-  deliveryMail, withdrawMail, reconfirmMail, unsubPage, kstDate,
-  RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
+  deliveryMail, withdrawMail, reconfirmMail, unsubPage, kstDate, inviteMail, adminRemoveTesterMail, isGmail,
+  TESTING_URL, RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
 } from '../lib/leads.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 11, 3, 0, 0);
-const body = (o = {}) => ({ magnet: 'first-sparring', email: ' Kim@Example.COM ', agreeRequired: true, ...o });
+const body = (o = {}) => ({ magnet: 'first-sparring', email: ' Kim@Gmail.COM ', agreeRequired: true, ...o });
 const req = (o = {}) => {
   const r = parseLeadRequest(body(o));
   assert.equal(r.ok, true);
@@ -20,9 +20,11 @@ test('parseLeadRequest: 메일 정리(소문자·공백), 선택 칸 정리, 광
   const r = parseLeadRequest(body({ name: '  홍\n길동  ', agreeMarketing: 'yes' }));
   assert.deepEqual(r, {
     ok: true,
-    value: { magnet: 'first-sparring', email: 'kim@example.com', name: '홍 길동', gym: null, marketing: false, bot: false },
+    value: { magnet: 'first-sparring', email: 'kim@gmail.com', name: '홍 길동', gym: null, marketing: false, beta: false, bot: false },
   });
   assert.equal(req({ agreeMarketing: true }).marketing, true);
+  assert.equal(req({ agreeBeta: true }).beta, true);
+  assert.equal(req({ agreeBeta: 'true' }).beta, false);
   assert.equal(req({ name: '   ' }).name, null);
   assert.equal(req({ name: 'ㄱ'.repeat(80) }).name.length, 30);
 });
@@ -41,6 +43,15 @@ test('parseLeadRequest: 잘못된 요청 거절 — 자료 id, 메일 형식·�
     assert.deepEqual(parseLeadRequest(body({ email })), { ok: false, code: 'bad_email' }, String(email));
   }
   assert.deepEqual(parseLeadRequest(body({ agreeRequired: 'true' })), { ok: false, code: 'consent_required' });
+});
+
+test('parseLeadRequest: Gmail 만 받는다(googlemail.com 포함), 비슷한 도메인은 거절', () => {
+  assert.equal(req({ email: 'a.b+tag@googlemail.com' }).email, 'a.b+tag@googlemail.com');
+  for (const email of ['kim@naver.com', 'kim@gmail.co.kr', 'kim@notgmail.com', 'kim@gmail.com.evil.com', 'kim@mail.gmail.com']) {
+    assert.deepEqual(parseLeadRequest(body({ email })), { ok: false, code: 'not_gmail' }, email);
+  }
+  assert.equal(isGmail('kim@gmail.com'), true);
+  assert.equal(isGmail('kim@naver.com'), false);
 });
 
 test('parseLeadRequest: 숨은 칸이 채워지면 bot', () => {
@@ -93,6 +104,40 @@ test('planLead: 동의한 사람이 체크 없이 다시 신청해도 철회가 
   assert.equal(p.doc.name, '홍길동');
 });
 
+test('planLead: 비공개 테스트 동의 → 보관(삭제 예정 없음), 24시간 안이라도 접수 안내 위해 다시 보낸다', () => {
+  const p = planLead(undefined, req({ agreeBeta: true }), NOW, 'tok');
+  assert.equal(p.action, 'send');
+  assert.equal(p.newlyBeta, true);
+  assert.deepEqual(p.doc.beta, { agreed: true, agreedAt: NOW, source: 'first-sparring', registeredAt: null, invitedAt: null });
+  assert.equal(p.doc.deleteAfter, null);
+  assert.equal(markSent(p.doc, 'first-sparring', NOW + 1).deleteAfter, null);
+
+  const plain = markSent(planLead(undefined, req(), NOW, 'tok').doc, 'first-sparring', NOW);
+  assert.equal(plain.beta.agreed, false);
+  const later = planLead(plain, req({ agreeBeta: true }), NOW + 1000, 'x');
+  assert.equal(later.action, 'send');
+  assert.equal(later.newlyBeta, true);
+  assert.equal(later.doc.deleteAfter, null);
+
+  // 이미 동의(등록까지 됨)한 사람이 다시 신청 — 동의·등록 기록 유지, 새 접수 아님
+  const registered = { ...p.doc, beta: { ...p.doc.beta, registeredAt: NOW + 5, invitedAt: NOW + 6 } };
+  const again = planLead(markSent(registered, 'first-sparring', NOW), req({ agreeBeta: true }), NOW + 1000, 'x');
+  assert.equal(again.action, 'already');
+  assert.equal(again.newlyBeta, false);
+  assert.equal(again.doc.beta.registeredAt, NOW + 5);
+  assert.equal(again.doc.beta.invitedAt, NOW + 6);
+});
+
+test('planLead: beta 칸이 없는 예전 문서도 읽는다', () => {
+  const old = markSent(planLead(undefined, req(), NOW, 'tok').doc, 'first-sparring', NOW);
+  delete old.beta;
+  const p = planLead(old, req({ magnet: 'six-axis' }), NOW + 1, 'x');
+  assert.equal(p.doc.beta.agreed, false);
+  assert.equal(p.doc.deleteAfter, NOW + 1 + RETENTION_MS);
+  const d = markSent(old, 'first-sparring', NOW + 10);
+  assert.equal(d.deleteAfter, NOW + 10 + RETENTION_MS);
+});
+
 test('markSent: 발송 시각 기록, 동의 없으면 발송 30일 뒤 삭제', () => {
   const p = planLead(undefined, req(), NOW, 'tok');
   const d = markSent(p.doc, 'first-sparring', NOW + 5000);
@@ -130,6 +175,27 @@ test('deliveryMail: 이름 호칭·이스케이프, 동의했을 때만 처리 �
   assert.ok(!named.html.includes('<b>홍</b>'));
   assert.ok(named.text.includes('수신 동의 일자: 2026-12-11'));
   assert.ok(named.text.includes('수신 거부하실 때까지 보관'));
+});
+
+test('deliveryMail: 비공개 테스트 접수 안내는 새로 동의했을 때만', () => {
+  const base = { magnet: 'first-sparring', name: null, fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u', consentAgreedAt: null };
+  const m = deliveryMail({ ...base, betaReceived: true });
+  assert.ok(m.text.includes('비공개 테스트 참여 신청도 접수'));
+  assert.ok(m.html.includes('비공개 테스트 참여 신청도 접수'));
+  assert.ok(m.text.includes('수신 거부하실 때까지 보관'));
+  assert.ok(!deliveryMail(base).text.includes('비공개 테스트'));
+});
+
+test('inviteMail·adminRemoveTesterMail: 설치 링크와 이스케이프', () => {
+  const m = inviteMail({ name: '<i>홍</i>', unsubUrl: 'https://x/u' });
+  assert.ok(m.text.includes(TESTING_URL));
+  assert.ok(m.html.includes(TESTING_URL));
+  assert.equal(TESTING_URL, 'https://play.google.com/apps/testing/com.unboundapex.octalink');
+  assert.ok(m.html.includes('&lt;i&gt;홍&lt;/i&gt;'));
+  assert.ok(!m.html.includes('<i>홍</i>'));
+  assert.ok(m.text.includes('https://x/u'));
+  assert.ok(!m.subject.includes('광고'));
+  assert.ok(adminRemoveTesterMail('kim@gmail.com').text.includes('kim@gmail.com'));
 });
 
 test('withdrawMail·reconfirmMail·unsubPage: 필수 안내 항목과 이스케이프', () => {

@@ -5,6 +5,8 @@
  *   leadUnsubscribe GET   메일 속 링크 → 확인 화면 / POST → 즉시 삭제 + 처리 결과 메일(동의자였으면)
  *                         POST 는 메일 앱의 원클릭 수신 거부(List-Unsubscribe-Post)도 그대로 받는다.
  *   leadCleanup     매일 04:00(서울) → 보관 기한 지난 주소 삭제 + 2년마다 수신 동의 안내
+ *   leadBetaInvite  leads/{id} 의 beta.registeredAt 이 생기면(관리자가 Play Console 테스터 등록 후
+ *                   scripts/lead-magnets/testers.mjs registered 로 표시) 설치 링크 메일을 한 번 보낸다.
  *
  * 보내는 메일 계정: 네이버 메일 SMTP(SMTP_USER). 네이버 메일 환경설정 > POP3/IMAP 설정에서 SMTP 사용을 켜고,
  * 비밀번호(2단계 인증을 쓰면 애플리케이션 비밀번호)는 사용자가 직접 Secret Manager 에 넣는다:
@@ -12,14 +14,16 @@
  */
 import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions/v2";
 import * as admin from "firebase-admin";
 import * as nodemailer from "nodemailer";
 import {
-  ALLOWED_ORIGINS, CONTACT_EMAIL, DAILY_SEND_CAP, LeadDoc, MAGNETS, Mail, MagnetId, PAGES_BASE, Plan,
-  RECONFIRM_EVERY_MS, SENDER_NAME, deliveryMail, kstDate, leadIdOf, markSent, newToken, parseLeadRequest,
-  parseUnsubParam, planLead, reconfirmMail, tokenMatches, unsubPage, unsubParam, withdrawMail,
+  ALLOWED_ORIGINS, CONTACT_EMAIL, DAILY_SEND_CAP, LeadDoc, MAGNETS, Mail, MagnetId, NO_BETA, PAGES_BASE, Plan,
+  RECONFIRM_EVERY_MS, SENDER_NAME, adminRemoveTesterMail, deliveryMail, inviteMail, kstDate, leadIdOf,
+  markSent, newToken, parseLeadRequest, parseUnsubParam, planLead, reconfirmMail, tokenMatches, unsubPage,
+  unsubParam, withdrawMail,
 } from "./leads";
 
 const REGION = "asia-northeast3";
@@ -156,6 +160,7 @@ export const leadSignup = onRequest(
         fileUrl: fileUrlOf(r.magnet),
         unsubUrl,
         consentAgreedAt: plan.newlyAgreed ? plan.doc.marketing.agreedAt : null,
+        betaReceived: plan.newlyBeta,
       }), unsubUrl);
     } catch (e) {
       logger.error(`[leadSignup] 발송 실패 id=${masked(id)}`, e);
@@ -181,7 +186,8 @@ export const leadSignup = onRequest(
       // 그 사이 수신 거부로 문서가 지워진 경우 등 — 메일은 이미 갔으니 성공으로 응답한다.
       logger.warn(`[leadSignup] 발송 기록 실패 id=${masked(id)}`, e);
     }
-    logger.info(`[leadSignup] 발송 ${r.magnet} id=${masked(id)} 광고동의=${done.marketing.agreed}`);
+    logger.info(`[leadSignup] 발송 ${r.magnet} id=${masked(id)} 광고동의=${done.marketing.agreed} ` +
+      `테스트동의=${(done.beta ?? NO_BETA).agreed}`);
     res.json({ ok: true, result: "sent" });
   },
 );
@@ -233,7 +239,17 @@ export const leadUnsubscribe = onRequest(
         logger.error(`[leadUnsubscribe] 처리 결과 메일 실패 id=${masked(p.id)}`, e);
       }
     }
-    logger.info(`[leadUnsubscribe] 삭제 id=${masked(p.id)} 광고동의였음=${removed.marketing.agreed}`);
+    // 비공개 테스트 동의자였으면 관리자에게 — Play Console 테스터 목록은 손으로 빼야 한다.
+    const beta = removed.beta ?? NO_BETA;
+    if (beta.agreed) {
+      try {
+        await sendMail(CONTACT_EMAIL, adminRemoveTesterMail(removed.email));
+      } catch (e) {
+        logger.error(`[leadUnsubscribe] 관리자 알림 실패 id=${masked(p.id)}`, e);
+      }
+    }
+    logger.info(`[leadUnsubscribe] 삭제 id=${masked(p.id)} 광고동의였음=${removed.marketing.agreed} ` +
+      `테스트동의였음=${beta.agreed} 등록됐었음=${beta.registeredAt != null}`);
     res.send(unsubPage(notified ? "done-notified" : "done"));
   },
 );
@@ -279,5 +295,40 @@ export const leadCleanup = onSchedule(
     }
 
     logger.info(`[leadCleanup] 삭제 ${expired.size}건, 수신 동의 안내 ${noticed}건, 집계 정리 ${oldDays.size}건`);
+  },
+);
+
+export const leadBetaInvite = onDocumentUpdated(
+  { document: "leads/{id}", region: REGION, secrets: [LEAD_SMTP_PASS], maxInstances: 2, timeoutSeconds: 60 },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after?.exists) return;
+    const doc = after.data() as LeadDoc;
+    const beta = doc.beta ?? NO_BETA;
+    if (!beta.agreed || beta.registeredAt == null || beta.invitedAt != null) return;
+    const ref = after.ref;
+    // 같은 갱신에 대해 두 번 불려도 한 번만 보내도록, 먼저 invitedAt 을 잡는다.
+    const claimed = await admin.firestore().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return false;
+      const cur = (snap.data() as LeadDoc).beta ?? NO_BETA;
+      if (!cur.agreed || cur.registeredAt == null || cur.invitedAt != null) return false;
+      tx.update(ref, { "beta.invitedAt": Date.now() });
+      return true;
+    });
+    if (!claimed) return;
+    const unsubUrl = unsubUrlOf(event.params.id, doc.token);
+    try {
+      await sendMail(doc.email, inviteMail({ name: doc.name ?? null, unsubUrl }), unsubUrl);
+      logger.info(`[leadBetaInvite] 설치 링크 발송 id=${masked(event.params.id)}`);
+    } catch (e) {
+      // 다시 보낼 수 있게 표시를 되돌린다(testers.mjs registered 로 다시 표시하면 재시도).
+      logger.error(`[leadBetaInvite] 발송 실패 id=${masked(event.params.id)}`, e);
+      try {
+        await ref.update({ "beta.invitedAt": null, "beta.registeredAt": null });
+      } catch (e2) {
+        logger.error(`[leadBetaInvite] 표시 되돌리기 실패 id=${masked(event.params.id)}`, e2);
+      }
+    }
   },
 );
