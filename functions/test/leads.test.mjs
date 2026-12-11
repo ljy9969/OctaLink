@@ -163,7 +163,7 @@ test('수신 거부 링크 값: 문서 id + 임의 값, 형식이 다르면 거�
 test('deliveryMail: 이름 호칭·이스케이프, 동의했을 때만 처리 결과 안내, 광고 표기 없음', () => {
   const base = { magnet: 'six-axis', fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u?t=1&a=2' };
   const plain = deliveryMail({ ...base, name: null, consentAgreedAt: null });
-  assert.equal(plain.subject, '[OctaLink] 신청하신 육각형 자가진단표입니다.');
+  assert.equal(plain.subject, '[OctaLink] 신청하신 육각형 스킬셋 자가진단표입니다.');
   assert.ok(!plain.text.includes('처리 결과'));
   assert.ok(plain.text.includes('30일 뒤 자동으로 지워집니다'));
   assert.ok(plain.html.includes('https://x/u?t=1&amp;a=2'));

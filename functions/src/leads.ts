@@ -43,7 +43,7 @@ export const MAGNETS = {
     file: "free/files/first-sparring.pdf",
   },
   "six-axis": {
-    title: "육각형 자가진단표",
+    title: "육각형 스킬셋 자가진단표",
     thing: "자가진단표",
     page: "promo/squeeze/2-six-axis.html",
     file: "free/files/six-axis.pdf",
