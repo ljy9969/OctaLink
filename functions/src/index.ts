@@ -27,6 +27,13 @@ const YOUTUBE_API_KEY = defineSecret("YOUTUBE_API_KEY");
 admin.initializeApp();
 
 /**
+ * 2026-12-16 비공개 테스트 충원용 임시 규칙 — 체육관 없이 가입한 회원(gymId "")은 승인 없이 바로 APPROVED.
+ * 체육관을 고른 회원은 지금처럼 그 체육관 운영진 승인(PENDING)을 거친다(실제 체육관 회원 정보 보호).
+ * 앱 0.9.7 부터 가입 화면에서 체육관이 선택 입력. 테스트가 끝나면 false 로 되돌리고 재배포.
+ */
+const AUTO_APPROVE_NO_GYM = true;
+
+/**
  * Google Gen AI SDK (Vertex 모드) — Gemini 3.8 Flash 로 주간 보강 루틴 생성.
  *
  * 권역 global — Gemini 3.x GA 모델은 us-central1/asia-northeast3 등 리전 엔드포인트엔
@@ -199,7 +206,8 @@ export const completeSignup = onCall(
 
     const role = matchRole(name);
     const status =
-      ["CREATOR", "MASTER", "COACH"].includes(role) ? "APPROVED" : "PENDING";
+      ["CREATOR", "MASTER", "COACH"].includes(role) || (AUTO_APPROVE_NO_GYM && !gymId) ?
+        "APPROVED" : "PENDING";
 
     const rawJoinDate = data.joinDate as string | undefined;
     logger.info("[completeSignup] entry", {
@@ -819,7 +827,8 @@ export const rejoinMembership = onCall(
     }
     const name = data.name as string;
     const evaluatedRole = matchRole(name);
-    const newStatus = ["CREATOR", "MASTER", "COACH"].includes(evaluatedRole)
+    const noGym = !((data.gymId as string | undefined) ?? "").trim();
+    const newStatus = ["CREATOR", "MASTER", "COACH"].includes(evaluatedRole) || (AUTO_APPROVE_NO_GYM && noGym)
       ? "APPROVED"
       : "PENDING";
     await docRef.update({

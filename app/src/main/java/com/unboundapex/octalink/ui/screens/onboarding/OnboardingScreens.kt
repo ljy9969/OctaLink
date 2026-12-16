@@ -90,7 +90,7 @@ fun LoginScreen(sessionVm: SessionViewModel) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "체육관 회원이라면 카카오 계정으로 로그인 후 가입 신청해주세요.",
+                "카카오 계정으로 로그인한 뒤 가입해 주세요.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -99,7 +99,7 @@ fun LoginScreen(sessionVm: SessionViewModel) {
             KakaoSignInButton(onClick = { sessionVm.signInWithKakao(activity) })
             Spacer(Modifier.height(12.dp))
             Text(
-                "가입 승인 후 이용 가능합니다.",
+                "체육관을 고르면 관장님 승인 뒤, 체육관 없이 가입하면 바로 이용할 수 있어요.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -141,7 +141,9 @@ fun SignupScreen(sessionVm: SessionViewModel) {
     // 캐릭터는 성별 + 체급에서 자동 파생. effectiveGender 가 null 이면 avatarFor 가 m_* 로 fallback.
     val avatarId = avatarFor(effectiveGender, weightClass).id
 
-    // 소속 체육관 — 드롭다운에서 선택 (목록은 gyms 컬렉션). 가입은 운영진 승인 필수라 코드 대신 선택.
+    // 소속 체육관 — 드롭다운에서 선택 (목록은 gyms 컬렉션). 고르면 그 체육관 운영진 승인 필요.
+    // 2026-12-16 비공개 테스트 충원용 임시: 체육관은 선택 입력 — 비워 두면 gymId "" 로 가입하고 서버가 바로 승인한다
+    // (functions completeSignup AUTO_APPROVE_NO_GYM). 체육관 없는 회원끼리는 같은 묶음(gymId "")으로 서로 보인다.
     val gymOptions by com.unboundapex.octalink.data.repo.RepositoryProvider.gyms.observeAll()
         .collectAsState(initial = emptyList())
     var selectedGym by remember { mutableStateOf<com.unboundapex.octalink.data.schema.GymDoc?>(null) }
@@ -168,13 +170,13 @@ fun SignupScreen(sessionVm: SessionViewModel) {
 
     val avatar = avatarById(avatarId)
     val name = nameValue.text
-    // 가입 가능 조건: 이름 + 성별 + 체육관 선택
-    val canSubmit = name.isNotBlank() && effectiveGender != null && selectedGym != null
+    // 가입 가능 조건: 이름 + 성별 (체육관은 선택 — 위 임시 규칙)
+    val canSubmit = name.isNotBlank() && effectiveGender != null
     val joinDateLabel = remember(joinDate) {
         joinDate.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일"))
     }
 
-    PosseScreen(title = "Signup", subtitle = "체육관 회원 가입 신청") {
+    PosseScreen(title = "Signup", subtitle = "회원 가입") {
         // 폼 카드(캐릭터 / 이름 / 성별 / 입관일 / 벨트 / 체급) + 가입 버튼 + 푸터 안내가 누적되어
         // 작은 화면에선 하단 텍스트가 잘림 → verticalScroll 로 스크롤 가능하게.
         Column(
@@ -225,8 +227,8 @@ fun SignupScreen(sessionVm: SessionViewModel) {
                         value = selectedGym?.let { it.name + (it.branch?.let { b -> " · $b" } ?: "") } ?: "",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("소속 체육관") },
-                        placeholder = { Text("체육관을 선택하세요") },
+                        label = { Text("소속 체육관 (선택)") },
+                        placeholder = { Text("다니는 체육관이 없으면 비워 두세요") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = gymMenuOpen) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                     )
@@ -239,6 +241,12 @@ fun SignupScreen(sessionVm: SessionViewModel) {
                                 text = { Text("등록된 체육관이 없습니다") },
                                 onClick = { gymMenuOpen = false },
                                 enabled = false,
+                            )
+                        }
+                        if (selectedGym != null) {
+                            DropdownMenuItem(
+                                text = { Text("선택 안 함 (체육관 없이 가입)") },
+                                onClick = { selectedGym = null; gymMenuOpen = false },
                             )
                         }
                         gymOptions.forEach { gym ->
@@ -390,7 +398,7 @@ fun SignupScreen(sessionVm: SessionViewModel) {
 
             SubmitButton(
                 enabled = canSubmit,
-                label = "가입 신청",
+                label = if (selectedGym == null) "가입하기" else "가입 신청",
                 onClick = {
                     android.util.Log.d(
                         "OctaLink.Signup",
@@ -411,7 +419,8 @@ fun SignupScreen(sessionVm: SessionViewModel) {
             )
 
             Text(
-                "가입 신청 후 승인 시 메인 화면 진입 가능합니다.",
+                if (selectedGym == null) "체육관 없이 가입하면 바로 시작할 수 있어요. 교류전은 소속 체육관이 있어야 쓸 수 있어요."
+                else "가입 신청 후 관장님이 승인하면 이용할 수 있어요.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),

@@ -88,6 +88,21 @@ fun ExchangeScreen(
     onOpenGym: (String) -> Unit,
     vm: ExchangeViewModel = viewModel(),
 ) {
+    // 체육관 없이 가입한 회원(비공개 테스트 임시 규칙) — 교류전은 체육관 단위라 안내만 보여 준다.
+    if (myGymId.isBlank()) {
+        PosseScreen(title = "교류전", subtitle = "다른 체육관 관원과 결투") {
+            PosseCard {
+                Text("교류전은 소속 체육관이 있어야 쓸 수 있어요.", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "체육관 없이 가입하셔서 교류전 지도와 결투 신청이 닫혀 있어요. AI 쉐도우 코치와 AI 맞춤 루틴은 바로 써 보실 수 있어요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        return
+    }
     LaunchedEffect(memberId, myGymId, isStaff) { vm.bind(memberId, myGymId, isStaff) }
 
     val myGym by vm.myGym.collectAsState()
