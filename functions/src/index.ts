@@ -16,6 +16,8 @@ import { JwksCache, SetVerifyResult, kakaoUserIdOf, scopesOf, verifySet } from "
 
 // 무료 자료(리드 마그넷) 신청·수신 거부·정리 — docs/promo/squeeze 페이지용.
 export { leadSignup, leadUnsubscribe, leadCleanup, leadBetaInvite } from "./leadFunctions";
+// 운영 알림(디스코드) — AI 맞춤 루틴 12자리가 다 차면 한 번 알림. 시크릿 OPS_DISCORD_WEBHOOK.
+export { alertAiRoutineCap } from "./opsAlerts";
 
 /**
  * YouTube Data API v3 key — `search.list` 호출용. Secret Manager 에 미리 저장 필요:

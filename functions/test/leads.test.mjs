@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseLeadRequest, planLead, markSent, leadIdOf, parseUnsubParam, unsubParam, tokenMatches,
   deliveryMail, withdrawMail, reconfirmMail, unsubPage, kstDate, inviteMail, adminRemoveTesterMail, isGmail,
-  TESTING_URL, RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
+  TESTING_URL, testerReceiptMail, RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
 } from '../lib/leads.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -181,8 +181,12 @@ test('deliveryMail: 이름 호칭·이스케이프, 동의했을 때만 처리 �
 test('deliveryMail: 비공개 테스트 접수 안내는 새로 동의했을 때만', () => {
   const base = { magnet: 'first-sparring', name: null, fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u', consentAgreedAt: null };
   const m = deliveryMail({ ...base, betaReceived: true });
-  assert.ok(m.text.includes('비공개 테스트 참여 신청도 접수'));
-  assert.ok(m.html.includes('비공개 테스트 참여 신청도 접수'));
+  assert.ok(m.text.includes('비공개 테스트 참여 신청도 받았습니다'));
+  assert.ok(m.html.includes('비공개 테스트 참여 신청도 받았습니다'));
+  // 신청 즉시 바로 설치 — 그룹 가입 링크와 테스트 참여 링크
+  assert.ok(m.text.includes('https://groups.google.com/g/octalink-testers'));
+  assert.ok(m.text.includes(TESTING_URL) && m.html.includes(TESTING_URL));
+  assert.ok(m.html.includes('① 테스터 그룹 가입') && m.html.includes('② 테스트 참여·설치'));
   assert.ok(m.text.includes('수신 거부하실 때까지 보관'));
   assert.ok(!deliveryMail(base).text.includes('비공개 테스트'));
 });
@@ -203,6 +207,7 @@ test('inviteMail·adminRemoveTesterMail: 설치 링크와 이스케이프', () =
   assert.ok(m.text.includes('https://x/u'));
   assert.ok(!m.subject.includes('광고'));
   assert.ok(adminRemoveTesterMail('kim@gmail.com').text.includes('kim@gmail.com'));
+  assert.ok(adminRemoveTesterMail('kim@gmail.com').text.includes('octalink-testers@googlegroups.com'));
 });
 
 test('withdrawMail·reconfirmMail·unsubPage: 필수 안내 항목과 이스케이프', () => {
@@ -220,4 +225,32 @@ test('withdrawMail·reconfirmMail·unsubPage: 필수 안내 항목과 이스케�
 test('kstDate: 한국 시각 기준 날짜', () => {
   assert.equal(kstDate(Date.UTC(2026, 11, 10, 15, 30)), '2026-12-11');
   assert.equal(kstDate(Date.UTC(2026, 11, 10, 14, 59)), '2026-12-10');
+});
+
+test('테스터 모집 페이지(magnet=tester): 테스트 참여가 신청 목적 — 동의 칸 없이도 beta, 보관', () => {
+  const r = req({ magnet: 'tester', gym: 'OO', agreeBeta: false });
+  assert.equal(r.magnet, 'tester');
+  assert.equal(r.beta, true);
+  assert.equal(r.gym, null);
+  const p = planLead(undefined, r, NOW, 'tok');
+  assert.equal(p.action, 'send');
+  assert.equal(p.newlyBeta, true);
+  assert.equal(p.doc.beta.source, 'tester');
+  assert.equal(p.doc.deleteAfter, null);
+  assert.deepEqual(p.doc.magnets, { tester: { requestedAt: NOW, sentAt: null } });
+  // 24시간 안에 다시 신청하면 다시 보내지 않는다
+  const sent = markSent(p.doc, 'tester', NOW);
+  assert.equal(planLead(sent, r, NOW + 1000, 'x').action, 'already');
+});
+
+test('testerReceiptMail: 접수 안내, 호칭, 광고 동의 처리 결과는 동의했을 때만', () => {
+  const m = testerReceiptMail({ name: '<i>홍</i>', unsubUrl: 'https://x/u', consentAgreedAt: null });
+  assert.equal(m.subject, '[OctaLink] 비공개 테스트 설치 링크입니다.');
+  assert.ok(m.text.includes('https://groups.google.com/g/octalink-testers') && m.text.includes(TESTING_URL));
+  assert.ok(m.text.startsWith('<i>홍</i>님, OctaLink 테스터 신청을 받았습니다.'));
+  assert.ok(m.html.includes('&lt;i&gt;홍&lt;/i&gt;님,'));
+  assert.ok(!m.html.includes('<i>홍</i>'));
+  assert.ok(m.text.includes('https://x/u'));
+  assert.ok(!m.text.includes('처리 결과'));
+  assert.ok(testerReceiptMail({ name: null, unsubUrl: 'u', consentAgreedAt: NOW }).text.includes('수신 동의 일자: 2026-12-11'));
 });

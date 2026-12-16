@@ -7,7 +7,7 @@
  *
  * 디스코드 웹훅 주소는 사용자가 직접 Secret Manager 에 넣는다:
  *   firebase functions:secrets:set OPS_DISCORD_WEBHOOK --project octalink-28088
- * 시크릿이 생기기 전에 index.ts 에서 내보내면 전체 배포가 막히므로, 시크릿을 넣은 뒤 내보내고 배포한다.
+ * (2026-12-16 사용자가 시크릿을 넣어 index.ts 에서 내보내고 배포함.)
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";

@@ -11,6 +11,8 @@ import zipfile
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor, Mm
 
@@ -18,6 +20,8 @@ INK = RGBColor(0x12, 0x13, 0x18)
 MUTED = RGBColor(0x5E, 0x5E, 0x67)
 BLOOD = RGBColor(0xC8, 0x10, 0x2E)
 FONT = "맑은 고딕"
+TESTER_URL = "https://ljy9969.github.io/OctaLink/tester/"
+TESTER_TEXT = "ljy9969.github.io/OctaLink/tester"
 
 
 def new_doc(no: int, when: str, title: str, usage: str) -> Document:
@@ -98,6 +102,69 @@ def table(d: Document, header: list[str], rows: list[list[str]], widths_mm: list
 def checks(d: Document, items: list[str]) -> None:
     for it in items:
         d.add_paragraph(f"□  {it}")
+
+
+def link(p, url: str, text: str, size: float | None = None) -> None:
+    """누르면 열리는 링크(빨간 굵은 글씨)를 문단 끝에 붙인다."""
+    h = OxmlElement("w:hyperlink")
+    h.set(qn("r:id"), p.part.relate_to(url, RT.HYPERLINK, is_external=True))
+    r = OxmlElement("w:r")
+    rpr = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "C8102E")
+    rpr.append(color)
+    rpr.append(OxmlElement("w:b"))
+    if size:
+        sz = OxmlElement("w:sz")
+        sz.set(qn("w:val"), str(int(size * 2)))
+        rpr.append(sz)
+    r.append(rpr)
+    t = OxmlElement("w:t")
+    t.text = text
+    r.append(t)
+    h.append(r)
+    p._p.append(h)
+
+
+def app_line(d: Document) -> None:
+    """1~3번 문서 끝 한 줄 — 앱 소개 + 테스터 신청."""
+    p = d.add_paragraph()
+    p.paragraph_format.space_before = Pt(10)
+    r = p.add_run("다음 교류전 상대는 OctaLink 앱에서 — 반경 1·2·3km 격투기 체육관을 지도로 찾고 바로 교류전을 신청할 수 있어요. "
+                  "안드로이드 비공개 테스트 중 · 관장님 테스터 신청: ")
+    r.font.size, r.font.color.rgb = Pt(9), MUTED
+    link(p, TESTER_URL, TESTER_TEXT, 9)
+
+
+def app_box(d: Document) -> None:
+    """4번 문서 끝 상자 — 앱의 관장님용 기능 소개 + 테스터 신청."""
+    t = d.add_table(rows=1, cols=1)
+    t.style = "Table Grid"
+    cell = t.rows[0].cells[0]
+    shade = OxmlElement("w:shd")
+    shade.set(qn("w:val"), "clear")
+    shade.set(qn("w:color"), "auto")
+    shade.set(qn("w:fill"), "F4EFE6")
+    cell._tc.get_or_add_tcPr().append(shade)
+    title = cell.paragraphs[0].add_run("교류전 준비부터 회원 관리까지, 앱 하나로")
+    title.bold, title.font.size, title.font.color.rgb = True, Pt(12.5), INK
+    for label, text in [
+        ("교류전 지도", "반경 1·2·3km 격투기 체육관을 한눈에 보고, 앱을 쓰는 체육관 관원에게 바로 신청하고 결과까지 기록해요."),
+        ("대진표·추첨", "체급별 대진을 앱에서 추첨하고 회원들이 바로 볼 수 있어요."),
+        ("회원 관리", "출석 확인, 코치 한 줄 코멘트와 육각형 스킬 평가를 한곳에서 해요."),
+    ]:
+        p = cell.add_paragraph()
+        b = p.add_run(f"· {label}  ")
+        b.bold, b.font.color.rgb = True, INK
+        r = p.add_run(text)
+        r.font.color.rgb = MUTED
+    p = cell.add_paragraph()
+    p.paragraph_format.space_before = Pt(4)
+    r = p.add_run("OctaLink")
+    r.bold, r.font.color.rgb = True, INK
+    r = p.add_run(" 안드로이드 비공개 테스트 중 · 관장님 테스터 신청: ")
+    r.font.color.rgb = MUTED
+    link(p, TESTER_URL, TESTER_TEXT)
 
 
 # ---------------------------------------------------------------- 1. 제안 문자·메일 예문
@@ -298,8 +365,10 @@ FILES = [
 def main(out: str) -> None:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name, build in FILES:
+            doc = build()
+            (app_box if name.startswith("4_") else app_line)(doc)
             buf = io.BytesIO()
-            build().save(buf)
+            doc.save(buf)
             z.writestr(f"첫 교류전 운영 키트/{name}", buf.getvalue())
     print(out)
 

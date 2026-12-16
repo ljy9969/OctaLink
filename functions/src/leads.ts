@@ -25,6 +25,29 @@ export const CONTACT_EMAIL = "qqyun15@naver.com";
 export const APP_PACKAGE = "com.unboundapex.octalink";
 /** Play 비공개 테스트 참여 주소 — Play Console 의 테스터 참여 링크와 같아야 한다. */
 export const TESTING_URL = `https://play.google.com/apps/testing/${APP_PACKAGE}`;
+/**
+ * 테스터 Google 그룹(누구나 가입) — Play Console 비공개 테스트 테스터로 등록된 그룹이라, 가입하면 바로 테스터가 된다.
+ * 2026-12-16부터 손으로 이메일 목록에 넣는 대신 신청 즉시 이 두 링크(그룹 가입 → 테스트 참여)를 준다.
+ */
+export const TESTER_GROUP_EMAIL = "octalink-testers@googlegroups.com";
+export const TESTER_GROUP_URL = "https://groups.google.com/g/octalink-testers";
+
+/** 바로 설치하는 두 단계 — 자료 메일(비공개 테스트 동의 시)과 테스터 신청 메일에 같이 쓴다. */
+function installSteps(): { text: string; html: string } {
+  const step1 = "① 이 Gmail로 로그인한 상태에서 테스터 그룹에 가입합니다('그룹 가입'). 가입하면 바로 테스터로 등록됩니다.";
+  const step2 = "② 안드로이드 폰에서 테스트 참여 링크를 열어 '테스터 되기'를 누르고, 이어서 나오는 Play 스토어 링크에서 상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다.";
+  const tail = "그룹 가입이 반영되기까지 몇 분 걸릴 수 있습니다. 아이폰은 아직 지원하지 않습니다.";
+  const btn = (href: string, label: string) =>
+    `<a href="${esc(href)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:11px 18px;border-radius:8px;margin:4px 6px 4px 0">${esc(label)}</a>`;
+  return {
+    text: [step1, `테스터 그룹 가입: ${TESTER_GROUP_URL}`, step2, `테스트 참여: ${TESTING_URL}`, tail].join("\n"),
+    html: `<p style="margin:0 0 6px">${esc(step1)}</p>
+<p style="margin:0 0 10px">${btn(TESTER_GROUP_URL, "① 테스터 그룹 가입")}</p>
+<p style="margin:0 0 6px">${esc(step2)}</p>
+<p style="margin:0 0 10px">${btn(TESTING_URL, "② 테스트 참여·설치")}</p>
+<p style="margin:0;font-size:13px;color:#55545C">${esc(tail)}</p>`,
+  };
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 export const RETENTION_MS = 30 * DAY;
@@ -58,9 +81,12 @@ export const MAGNETS = {
 export type MagnetId = keyof typeof MAGNETS;
 export const isMagnetId = (v: unknown): v is MagnetId =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(MAGNETS, v);
+/** 신청 경로 — 자료 3종 + 테스터 모집 페이지(docs/tester/, 자료 없이 비공개 테스트 참여만). */
+export type Source = MagnetId | "tester";
+export const isSource = (v: unknown): v is Source => v === "tester" || isMagnetId(v);
 
 export interface LeadRequest {
-  magnet: MagnetId;
+  magnet: Source;
   email: string;
   name: string | null;
   gym: string | null;
@@ -105,7 +131,7 @@ export const GYM_MAX = 50;
 export function parseLeadRequest(body: unknown): ParseResult {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, code: "bad_body" };
   const b = body as Record<string, unknown>;
-  if (!isMagnetId(b.magnet)) return { ok: false, code: "bad_magnet" };
+  if (!isSource(b.magnet)) return { ok: false, code: "bad_magnet" };
   if (typeof b.email !== "string") return { ok: false, code: "bad_email" };
   const email = normalizeEmail(b.email);
   if (!isValidEmail(email)) return { ok: false, code: "bad_email" };
@@ -119,7 +145,8 @@ export function parseLeadRequest(body: unknown): ParseResult {
       name: cleanText(b.name, NAME_MAX),
       gym: b.magnet === "exchange-kit" ? cleanText(b.gym, GYM_MAX) : null,
       marketing: b.agreeMarketing === true,
-      beta: b.agreeBeta === true,
+      // 테스터 모집 페이지는 [필수] 동의 자체가 테스터 등록용 수집·이용 동의다.
+      beta: b.magnet === "tester" || b.agreeBeta === true,
       bot: typeof b.website === "string" && b.website.trim() !== "",
     },
   };
@@ -153,14 +180,14 @@ export function tokenMatches(expected: string, given: string): boolean {
 export interface Marketing {
   agreed: boolean;
   agreedAt: number | null;
-  source: MagnetId | null;
+  source: Source | null;
   nextNoticeAt: number | null;
 }
 
 export interface Beta {
   agreed: boolean;
   agreedAt: number | null;
-  source: MagnetId | null;
+  source: Source | null;
   /** 관리자가 Play Console 테스터 목록에 넣었다고 표시한 시각(testers.mjs registered) */
   registeredAt: number | null;
   /** 설치 링크 메일을 보낸 시각 */
@@ -174,7 +201,7 @@ export interface LeadDoc {
   gym: string | null;
   token: string;
   createdAt: number;
-  magnets: Partial<Record<MagnetId, { requestedAt: number; sentAt: number | null }>>;
+  magnets: Partial<Record<Source, { requestedAt: number; sentAt: number | null }>>;
   marketing: Marketing;
   /** 예전 문서엔 없을 수 있다 — 읽을 때 NO_BETA 로 채운다. */
   beta?: Beta;
@@ -239,7 +266,7 @@ export function planLead(prev: LeadDoc | undefined, req: LeadRequest, now: numbe
   return { doc, action, newlyAgreed, newlyBeta };
 }
 
-export function markSent(doc: LeadDoc, magnet: MagnetId, now: number): LeadDoc {
+export function markSent(doc: LeadDoc, magnet: Source, now: number): LeadDoc {
   const m = doc.magnets[magnet];
   return {
     ...doc,
@@ -306,16 +333,15 @@ export function deliveryMail(p: {
   const keep = notice || p.betaReceived ?
     "동의하신 내용이 있어, 메일 주소는 수신 거부하실 때까지 보관합니다." :
     "메일 주소는 오늘부터 30일 뒤 자동으로 지워집니다.";
-  const beta = p.betaReceived ?
-    "OctaLink 앱 비공개 테스트 참여 신청도 접수했습니다. 테스터 등록이 끝나면 설치 링크를 이 Gmail 로 보내 드립니다(안드로이드 전용)." :
-    "";
+  const beta = p.betaReceived ? "OctaLink 앱 비공개 테스트 참여 신청도 받았습니다. 아래 두 단계면 바로 설치할 수 있어요(안드로이드 전용)." : "";
+  const steps = p.betaReceived ? installSteps() : null;
   const foot = footer(p.unsubUrl);
   const text = [
     `${hello}신청하신 ${m.title}입니다.`,
     "",
     `내려받기: ${p.fileUrl}`,
     "",
-    ...(beta ? [beta, ""] : []),
+    ...(beta && steps ? [beta, steps.text, ""] : []),
     "직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다.",
     keep,
     ...(notice ? ["", notice.text] : []),
@@ -326,12 +352,34 @@ export function deliveryMail(p: {
     `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(hello)}신청하신 ${esc(m.title)}입니다.</p>
 <p style="margin:0 0 22px;color:#55545C">아래 버튼을 누르면 내려받을 수 있습니다.</p>
 <p style="margin:0 0 22px"><a href="${esc(p.fileUrl)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">${esc(m.thing)} 내려받기</a></p>
-${beta ? `<p style="margin:0 0 16px;padding:12px 14px;background:#FFFFFF;border:1px solid #DDD7CC;border-radius:8px">${esc(beta)}</p>` : ""}
+${beta && steps ? `<div style="margin:0 0 16px;padding:14px 16px;background:#FFFFFF;border:1px solid #DDD7CC;border-radius:8px"><p style="margin:0 0 10px;font-weight:900">${esc(beta)}</p>${steps.html}</div>` : ""}
 <p style="margin:0;font-size:13px;color:#55545C">직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다. ${esc(keep)}</p>
 ${notice ? notice.html : ""}`,
     foot.html,
   );
   return { subject: `[OctaLink] 신청하신 ${m.title}입니다.`, text, html };
+}
+
+/** 테스터 신청 접수 안내 — 테스터 모집 페이지에서 신청하면 바로 보낸다(설치 링크는 등록 뒤 inviteMail). */
+export function testerReceiptMail(p: { name: string | null; unsubUrl: string; consentAgreedAt: number | null }): Mail {
+  const title = `${p.name ? `${p.name}님, ` : ""}OctaLink 테스터 신청을 받았습니다.`;
+  const lead = "아래 두 단계면 바로 설치할 수 있어요. 휴대폰 Play 스토어에 이 Gmail로 로그인되어 있어야 합니다(안드로이드 전용).";
+  const steps = installSteps();
+  const notice = p.consentAgreedAt != null ? consentNotice(p.consentAgreedAt) : null;
+  const tail = "직접 신청하지 않으셨다면 아래 링크로 신청을 취소해 주세요. 메일 주소는 테스트가 끝나거나 수신 거부하실 때까지 보관합니다.";
+  const foot = footer(p.unsubUrl);
+  return {
+    subject: "[OctaLink] 비공개 테스트 설치 링크입니다.",
+    text: [title, "", lead, "", steps.text, "", tail, ...(notice ? ["", notice.text] : []), "", foot.text].join("\n"),
+    html: layout(
+      `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(title)}</p>
+<p style="margin:0 0 14px;color:#55545C">${esc(lead)}</p>
+<div style="margin:0 0 16px;padding:14px 16px;background:#FFFFFF;border:1px solid #DDD7CC;border-radius:8px">${steps.html}</div>
+<p style="margin:0;font-size:13px;color:#55545C">${esc(tail)}</p>
+${notice ? notice.html : ""}`,
+      foot.html,
+    ),
+  };
 }
 
 /** 비공개 테스트 설치 링크 — 테스터 목록에 등록된 뒤 보낸다(신청자가 동의한 안내, 광고 아님). */
@@ -361,7 +409,7 @@ export function inviteMail(p: { name: string | null; unsubUrl: string }): Mail {
 
 /** 관리자 알림 — 테스터로 등록된 사람이 수신 거부하면 Play Console 목록에서 빼야 한다. */
 export function adminRemoveTesterMail(email: string): Mail {
-  const t = `비공개 테스트 동의자가 수신 거부했습니다. Play Console 비공개 테스트 이메일 목록에서 이 주소를 빼 주세요: ${email}`;
+  const t = `비공개 테스트 동의자가 수신 거부했습니다. 이 주소가 테스터 그룹(${TESTER_GROUP_EMAIL}) 회원이면 내보내 주시고, Play Console 이메일 목록에 넣었다면 거기서도 빼 주세요: ${email}`;
   return { subject: "[OctaLink 관리] 테스터 목록에서 빼 주세요", text: t, html: layout(`<p>${esc(t)}</p>`, "") };
 }
 

@@ -1,5 +1,7 @@
 // 무료 자료 신청자 중 "비공개 테스트 참여" 동의자 관리 — 관리자 PC 에서만 실행한다.
-// Play Console 비공개 테스트 이메일 목록은 API 로 바꿀 수 없어, 등록은 손으로 하고 여기서 "등록함" 표시만 한다.
+// 2026-12-16부터 테스터 등록은 신청자가 테스터 Google 그룹(octalink-testers@googlegroups.com, 누구나 가입)에
+// 직접 가입하는 방식이다 — 신청 직후 화면과 메일에 그룹 가입·설치 링크가 바로 나가므로 평소엔 손댈 일이 없다.
+// 그룹 가입이 안 되는 사람만 Play Console 이메일 목록에 손으로 넣고 여기서 "등록함" 표시를 한다.
 // 표시가 되면 Cloud Functions leadBetaInvite 가 그 사람에게 설치 링크 메일을 한 번 보낸다.
 //
 //   node scripts/lead-magnets/testers.mjs stats                 숫자만(주소는 출력하지 않음)

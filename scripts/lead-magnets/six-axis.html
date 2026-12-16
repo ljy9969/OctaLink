@@ -41,6 +41,15 @@
   .note { margin-top: 12px; font-size: 11.5px; color: var(--muted); }
   .bridge { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--muted); }
   .bridge b { color: var(--ink); }
+  /* 5쪽 끝: 앱 소개(테스터 모집) — 남은 아래 여백에 맞춰 세 칸으로 */
+  .app { margin-top: 10px; border: 1.5px solid var(--ink); border-radius: 10px; padding: 9px 14px 8px; }
+  .app h3 { font-size: 13.5px; font-weight: 900; }
+  .app h3 b { color: var(--blood); }
+  .app .cols { margin-top: 5px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .app .cols div { font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+  .app .cols b { display: block; font-size: 11.5px; color: var(--ink); }
+  .app .cta { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .app .cta a { color: var(--blood); font-weight: 900; text-decoration: none; }
 
   /* 2쪽 문항 */
   .q { margin-top: 10px; }
@@ -149,6 +158,15 @@
   <div class="top"><b>Octa<span>Link</span> · 무료 자료</b><span>육각형 스킬셋 자가진단표</span></div>
   <div id="routine-b" style="margin-top:4px"></div>
   <p class="note">동작이 처음이라 어떻게 하는지 모르겠다면, 다음 수업 때 코치님께 표를 보여 드리고 한 번만 봐 달라고 하세요.</p>
+  <section class="app">
+    <h3>혼자 하던 4주, 이제 코치님과 함께</h3>
+    <div class="cols">
+      <div><b>육각형 스킬</b>코치님이 스트라이킹·그래플링·체력·기술·멘탈·스피드를 평가해 프로필에 육각형으로 남겨 줘요. 내가 매긴 점수와 비교해 보세요.</div>
+      <div><b>AI 코치의 맞춤 루틴</b>가장 낮은 두 축을 골라 요일별 드릴을 동작 그림·설명과 함께 짜 줘요. 코치님 코멘트도 참고해요.</div>
+      <div><b>한 줄 코멘트</b>코치님 조언이 쌓여, 지금 무엇을 고치고 있는지 잊지 않아요.</div>
+    </div>
+    <p class="cta"><b style="color:var(--ink)">OctaLink</b> 안드로이드 비공개 테스트 중 · 테스터 신청: <a href="https://ljy9969.github.io/OctaLink/tester/">ljy9969.github.io/OctaLink/tester</a></p>
+  </section>
   <div class="pno">5 / 5</div>
 </section>
 

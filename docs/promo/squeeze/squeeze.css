@@ -122,6 +122,26 @@ button[data-locked], button[data-locked]:hover { background: #A9A39A; opacity: 1
 .status { font-size: 13px; min-height: 1.2em; }
 .status.ok { color: #1F7A3E; }
 .status.err { color: var(--blood); }
+/* 신청 직후 바로 설치 — 비공개 테스트 참여자에게만 보인다 */
+.install {
+  display: grid; gap: 10px;
+  padding: 14px 16px;
+  background: #FCEEF0; border: 1.5px solid var(--blood); border-radius: 12px;
+}
+.install[hidden] { display: none; }
+.install-title { font-size: 15px; font-weight: 900; }
+.install-title small { margin-left: 4px; font-size: 12px; font-weight: 700; color: var(--blood); }
+.install ol { list-style: none; padding: 0; display: grid; gap: 10px; }
+.install li { display: grid; gap: 4px; }
+.install li span { font-size: 12px; line-height: 1.55; color: var(--muted); }
+.install .go {
+  display: block; text-align: center;
+  font-size: 15px; font-weight: 900; color: #fff; text-decoration: none;
+  background: var(--blood); border-radius: 10px; padding: 12px 14px;
+  transition: background 0.15s;
+}
+.install .go:hover { background: var(--blood-dark); }
+.install-note { font-size: 12px; color: var(--muted); }
 
 /* 아래쪽 설명 */
 .inside h2 { font-size: 20px; font-weight: 900; }

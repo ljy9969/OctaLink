@@ -22,6 +22,7 @@ import * as nodemailer from "nodemailer";
 import {
   ALLOWED_ORIGINS, CONTACT_EMAIL, DAILY_SEND_CAP, LeadDoc, MAGNETS, Mail, MagnetId, NO_BETA, PAGES_BASE, Plan,
   RECONFIRM_EVERY_MS, SENDER_NAME, adminRemoveTesterMail, deliveryMail, inviteMail, kstDate, leadIdOf,
+  testerReceiptMail,
   markSent, newToken, parseLeadRequest, parseUnsubParam, planLead, reconfirmMail, tokenMatches, unsubPage,
   unsubParam, withdrawMail,
 } from "./leads";
@@ -154,14 +155,17 @@ export const leadSignup = onRequest(
 
     const unsubUrl = unsubUrlOf(id, plan.doc.token);
     try {
-      await sendMail(r.email, deliveryMail({
-        magnet: r.magnet,
-        name: plan.doc.name,
-        fileUrl: fileUrlOf(r.magnet),
-        unsubUrl,
-        consentAgreedAt: plan.newlyAgreed ? plan.doc.marketing.agreedAt : null,
-        betaReceived: plan.newlyBeta,
-      }), unsubUrl);
+      const consentAgreedAt = plan.newlyAgreed ? plan.doc.marketing.agreedAt : null;
+      await sendMail(r.email, r.magnet === "tester" ?
+        testerReceiptMail({ name: plan.doc.name, unsubUrl, consentAgreedAt }) :
+        deliveryMail({
+          magnet: r.magnet,
+          name: plan.doc.name,
+          fileUrl: fileUrlOf(r.magnet),
+          unsubUrl,
+          consentAgreedAt,
+          betaReceived: plan.newlyBeta,
+        }), unsubUrl);
     } catch (e) {
       logger.error(`[leadSignup] 발송 실패 id=${masked(id)}`, e);
       // 보내지 못했으면 이번 신청 전 상태로 되돌린다 — 동의 처리 결과 안내 없이 동의만 남는 일을 막는다.

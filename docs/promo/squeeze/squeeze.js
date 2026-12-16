@@ -2,14 +2,20 @@
 // 폼의 data-magnet(자료 id)·data-thing(자료 이름)을 읽어 Cloud Functions leadSignup 으로 보낸다.
 // LEAD_ENDPOINT 가 비어 있으면 예시 모드: 맨 위에 안내 띠를 붙이고 아무 데도 보내지 않는다.
 // 운영 전환: leadSignup 배포 뒤 아래 주소만 채우면 된다(안내 띠는 자동으로 빠짐).
-// Gmail 만 받는다 — 같은 주소를 Google Play 비공개 테스트 테스터로 등록하기 때문(서버도 같은 검사를 한다).
+// Gmail 만 받는다 — 비공개 테스트는 Google 계정(Gmail)으로만 참여할 수 있기 때문(서버도 같은 검사를 한다).
+// 비공개 테스트 참여(테스터 페이지, 또는 [선택] 체크)면 신청 직후 화면에 바로 설치하는 두 링크를 띄운다(메일에도 같은 링크).
 (() => {
   const LEAD_ENDPOINT = 'https://asia-northeast3-octalink-28088.cloudfunctions.net/leadSignup';
+  // 테스터 Google 그룹(누구나 가입) — Play Console 비공개 테스트 테스터 그룹이라 가입하면 바로 테스터가 된다.
+  const GROUP_URL = 'https://groups.google.com/g/octalink-testers';
+  const TESTING_URL = 'https://play.google.com/apps/testing/com.unboundapex.octalink';
 
   const form = document.getElementById('optin');
   const status = document.getElementById('status');
   const button = form.querySelector('button[type="submit"]');
   const { magnet, thing } = form.dataset;
+  // 테스터 모집 페이지(docs/tester/)는 자료 없이 비공개 테스트 참여만 받는다 — 참여가 곧 신청 목적.
+  const testerPage = magnet === 'tester';
 
   if (!LEAD_ENDPOINT) {
     const strip = document.createElement('div');
@@ -32,6 +38,18 @@
     status.className = 'status ' + kind;
     status.textContent = text;
   };
+
+  // 바로 설치 안내 — 신청이 받아지면 상태 문구 아래에 한 번만 붙인다.
+  const install = document.createElement('div');
+  install.className = 'install';
+  install.hidden = true;
+  const step = (href, label, text) =>
+    `<li><a class="go" href="${href}" target="_blank" rel="noopener">${label}</a><span>${text}</span></li>`;
+  install.innerHTML = '<p class="install-title">바로 설치하기 <small>안드로이드</small></p><ol>'
+    + step(GROUP_URL, '① 테스터 그룹 가입', "방금 적은 Gmail로 로그인한 상태에서 '그룹 가입'을 누르면 테스터로 등록돼요.")
+    + step(TESTING_URL, '② 테스트 참여·설치', "휴대폰에서 열어 '테스터 되기'를 누르고, 이어서 Play 스토어에서 OctaLink를 설치해요.")
+    + '</ol><p class="install-note">그룹 가입이 반영되기까지 몇 분 걸릴 수 있어요. 같은 링크를 메일로도 보내 드렸어요.</p>';
+  status.after(install);
   // [필수] 동의 전에는 받기 버튼을 끄고, 왜 꺼져 있는지 버튼 위에 한 줄로 알린다. 보내는 중에도 끈다.
   const required = form.elements['agree-required'];
   const need = document.createElement('p');
@@ -94,18 +112,25 @@
           gym: value('gym'),
           agreeRequired: true,
           agreeMarketing: checked('agree-ads'),
-          agreeBeta: checked('agree-beta'),
+          agreeBeta: testerPage || checked('agree-beta'),
           website: trap.value,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         // 처음 보내는 주소라 Gmail 이 스팸함으로 보낼 수 있다 — "스팸 아님"을 눌러야 설치 링크 메일도 받은편지함으로 온다.
-        const spam = "받은편지함에 없으면 스팸함을 꼭 확인하고, 거기 있으면 '스팸 아님'을 눌러 주세요."
-          + (checked('agree-beta') ? ' 그래야 앱 설치 링크 메일도 제대로 받으실 수 있어요.' : '');
-        say('ok', data.result === 'already'
-          ? `이미 보내 드렸어요. ${address} 메일함을 확인해 주세요. ${spam}`
-          : `보냈습니다. ${address} 메일함을 확인해 주세요. ${spam}`);
+        const spam = "받은편지함에 없으면 스팸함을 꼭 확인하고, 거기 있으면 '스팸 아님'을 눌러 주세요.";
+        const beta = testerPage || checked('agree-beta');
+        install.hidden = !beta;
+        if (testerPage) {
+          say('ok', data.result === 'already'
+            ? '이미 신청하셨어요. 아래 두 단계로 바로 설치하실 수 있어요.'
+            : `신청을 받았습니다. 아래 두 단계로 바로 설치하세요. 같은 링크를 ${address} 로도 보냈어요. ${spam}`);
+        } else {
+          say('ok', data.result === 'already'
+            ? `이미 보내 드렸어요. ${address} 메일함을 확인해 주세요. ${spam}`
+            : `보냈습니다. ${address} 메일함을 확인해 주세요. ${spam}`);
+        }
       } else if (data.code === 'bad_email') {
         say('err', '메일 주소를 다시 확인해 주세요.');
       } else if (data.code === 'not_gmail') {
