@@ -51,7 +51,7 @@
   const playWarn = '<div class="install-warn">'
     + "<p><b>Play 스토어에서 직접 검색해 공개 버전을 설치하면 비공개 테스터로 집계되지 않을 수 있어요.</b> "
     + "꼭 테스트 참여 화면의 <b>'download it on Google Play'</b> 글자를 눌러 설치해 주세요.</p>"
-    + `<img src="${PLAY_SHOT}" alt="테스트 참여 화면의 문장 'If you don't have the OctaLink app installed, download it on Google Play.' 중 'download it on Google Play' 글자에 빨간 테두리" width="1040" height="112" loading="lazy">`
+    + `<img src="${PLAY_SHOT}" alt="테스트 참여 화면의 문장 '…OctaLink app installed, download it on Google Play.' 중 'download it on Google Play' 글자에 빨간 테두리" width="752" height="104" loading="lazy">`
     + '<p class="install-hint">한국어 화면이라면 같은 자리의 Google Play 링크를 누르세요.</p>'
     + '</div>';
   install.innerHTML = '<p class="install-title">바로 설치하기 <small>안드로이드</small></p><ol>'

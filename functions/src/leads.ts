@@ -33,18 +33,29 @@ export const TESTER_GROUP_EMAIL = "octalink-testers@googlegroups.com";
 export const TESTER_GROUP_URL = "https://groups.google.com/g/octalink-testers";
 
 /** 바로 설치하는 두 단계 — 자료 메일(비공개 테스트 동의 시)과 테스터 신청 메일에 같이 쓴다. */
+/**
+ * 공개 버전을 따로 설치하면 비공개 테스터로 집계되지 않을 수 있다 — 테스트 참여 화면의 링크로 설치하게 한다.
+ * 신청 페이지 설치 패널(docs/promo/squeeze/squeeze.js)과 같은 내용(메일은 "~합니다" 말투).
+ */
+export const PLAY_WARN = "Play 스토어에서 직접 검색해 공개 버전을 설치하면 비공개 테스터로 집계되지 않을 수 있습니다. " +
+  "꼭 테스트 참여 화면의 'download it on Google Play' 글자를 눌러 설치해 주세요(한국어 화면이라면 같은 자리의 Google Play 링크).";
+const warnBox = (t: string) =>
+  `<p style="margin:0 0 10px;padding:10px 12px;background:#FFFFFF;border:1px solid #F0C4CB;border-radius:8px;font-size:13px;line-height:1.6;color:#121318">${esc(t)}</p>`;
+
 function installSteps(): { text: string; html: string } {
   const step1 = "① 이 Gmail로 로그인한 상태에서 테스터 그룹에 가입합니다('그룹 가입'). 가입하면 바로 테스터로 등록됩니다.";
-  const step2 = "② 안드로이드 폰에서 테스트 참여 링크를 열어 '테스터 되기'를 누르고, 이어서 나오는 Play 스토어 링크에서 상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다.";
+  const step2 = "② 안드로이드 폰에서 테스트 참여 링크를 열어 '테스터 되기'를 누른 뒤, 같은 화면의 'download it on Google Play' 글자를 눌러 OctaLink 를 설치합니다.";
+  const warn = PLAY_WARN;
   const tail = "그룹 가입이 반영되기까지 몇 분 걸릴 수 있습니다. 아이폰은 아직 지원하지 않습니다.";
   const btn = (href: string, label: string) =>
     `<a href="${esc(href)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:11px 18px;border-radius:8px;margin:4px 6px 4px 0">${esc(label)}</a>`;
   return {
-    text: [step1, `테스터 그룹 가입: ${TESTER_GROUP_URL}`, step2, `테스트 참여: ${TESTING_URL}`, tail].join("\n"),
+    text: [step1, `테스터 그룹 가입: ${TESTER_GROUP_URL}`, step2, `테스트 참여: ${TESTING_URL}`, `※ ${warn}`, tail].join("\n"),
     html: `<p style="margin:0 0 6px">${esc(step1)}</p>
 <p style="margin:0 0 10px">${btn(TESTER_GROUP_URL, "① 테스터 그룹 가입")}</p>
 <p style="margin:0 0 6px">${esc(step2)}</p>
 <p style="margin:0 0 10px">${btn(TESTING_URL, "② 테스트 참여·설치")}</p>
+${warnBox(warn)}
 <p style="margin:0;font-size:13px;color:#55545C">${esc(tail)}</p>`,
   };
 }
@@ -389,18 +400,19 @@ export function inviteMail(p: { name: string | null; unsubUrl: string }): Mail {
   const steps = [
     "1. 이 Gmail 계정으로 로그인한 안드로이드 폰에서 아래 '테스트 참여' 링크를 엽니다.",
     "2. '테스터 되기'를 누릅니다.",
-    "3. 이어서 나오는 Play 스토어 링크에서 상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다.",
+    "3. 같은 화면의 'download it on Google Play' 글자를 눌러 OctaLink 를 설치합니다.",
   ];
   const foot = footer(p.unsubUrl);
   return {
     subject: "[OctaLink] 비공개 테스트 설치 링크입니다.",
     text: [title, "", ...steps, "",
-      `테스트 참여: ${TESTING_URL}`, "",
+      `테스트 참여: ${TESTING_URL}`, "", `※ ${PLAY_WARN}`, "",
       "아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.", "", foot.text].join("\n"),
     html: layout(
       `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(title)}</p>
 <p style="margin:0 0 14px;color:#55545C">${steps.map(esc).join("<br>")}</p>
 <p style="margin:0 0 14px"><a href="${esc(TESTING_URL)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">테스트 참여</a></p>
+${warnBox(PLAY_WARN)}
 <p style="margin:0;font-size:13px;color:#55545C">아이폰에서는 아직 설치할 수 없습니다. 등록이 반영되기까지 몇 시간 걸릴 수 있습니다.</p>`,
       foot.html,
     ),

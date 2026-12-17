@@ -200,7 +200,7 @@ test('inviteMail·adminRemoveTesterMail: 설치 링크와 이스케이프', () =
   assert.ok(!m.html.includes('<i>홍</i>'));
   assert.equal(m.subject, '[OctaLink] 비공개 테스트 설치 링크입니다.');
   assert.ok(m.text.startsWith('<i>홍</i>님, 비공개 테스트에 등록되었습니다.'));
-  assert.ok(m.text.includes("상단의 'download it on Google Play'를 눌러 OctaLink 를 설치합니다."));
+  assert.ok(m.text.includes("같은 화면의 'download it on Google Play' 글자를 눌러 OctaLink 를 설치합니다."));
   // 공개 버전 스토어 링크는 넣지 않는다
   assert.ok(!m.text.includes('store/apps/details') && !m.html.includes('store/apps/details'));
   assert.ok(inviteMail({ name: null, unsubUrl: 'https://x/u' }).text.startsWith('비공개 테스트에 등록되었습니다.'));
@@ -253,4 +253,20 @@ test('testerReceiptMail: 접수 안내, 호칭, 광고 동의 처리 결과는 �
   assert.ok(m.text.includes('https://x/u'));
   assert.ok(!m.text.includes('처리 결과'));
   assert.ok(testerReceiptMail({ name: null, unsubUrl: 'u', consentAgreedAt: NOW }).text.includes('수신 동의 일자: 2026-12-11'));
+});
+
+test('설치 안내: 공개 버전 말고 테스트 참여 화면의 링크로 — 비공개 테스트 메일 세 종류 모두', async () => {
+  const { PLAY_WARN } = await import('../lib/leads.js');
+  const mails = [
+    deliveryMail({ magnet: 'six-axis', name: null, fileUrl: 'f', unsubUrl: 'u', consentAgreedAt: null, betaReceived: true }),
+    testerReceiptMail({ name: null, unsubUrl: 'u', consentAgreedAt: null }),
+    inviteMail({ name: null, unsubUrl: 'u' }),
+  ];
+  for (const m of mails) {
+    assert.ok(m.text.includes(PLAY_WARN), m.subject);
+    assert.ok(m.html.includes('download it on Google Play'), m.subject);
+    assert.ok(!m.text.includes('상단의'), m.subject); // 예전 안내("이어서 나오는 … 상단의")가 남지 않게
+  }
+  // 비공개 테스트에 동의하지 않은 자료 메일에는 넣지 않는다
+  assert.ok(!deliveryMail({ magnet: 'six-axis', name: null, fileUrl: 'f', unsubUrl: 'u', consentAgreedAt: null }).text.includes(PLAY_WARN));
 });
