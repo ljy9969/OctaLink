@@ -37,6 +37,8 @@
   table { width: 100%; border-collapse: collapse; }
   th, td { border: 1px solid #CFCAC0; padding: 6px 8px; text-align: left; vertical-align: top; }
   th { background: var(--paper); font-weight: 700; }
+  /* 5쪽은 끝에 앱 소개 상자가 있어 루틴 표를 조금 촘촘하게 — 쪽 번호와 겹치지 않게 */
+  #routine-b th, #routine-b td { padding-block: 4px; }
   .check td, .check th { text-align: center; height: 30px; vertical-align: middle; }
   .note { margin-top: 12px; font-size: 11.5px; color: var(--muted); }
   .bridge { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; color: var(--muted); }
@@ -48,6 +50,10 @@
   .app .cols { margin-top: 5px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .app .cols div { font-size: 10.5px; line-height: 1.5; color: var(--muted); }
   .app .cols b { display: block; font-size: 11.5px; color: var(--ink); }
+  /* 희소성 — 비공개 테스트 기간에만 유료 기능 무료(AI 맞춤 루틴은 실제로 선착순 12명) */
+  .app .limited { margin-top: 6px; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+  .app .limited .tag { font-weight: 900; color: var(--blood); margin-right: 4px; }
+  .app .limited b { color: var(--ink); font-weight: 900; }
   .app .cta { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
   .app .cta a { color: var(--blood); font-weight: 900; text-decoration: none; }
 
@@ -165,6 +171,7 @@
       <div><b>AI 코치의 맞춤 루틴</b>가장 낮은 두 축을 골라 요일별 드릴을 동작 그림·설명과 함께 짜 줘요. 코치님 코멘트도 참고해요.</div>
       <div><b>한 줄 코멘트</b>코치님 조언이 쌓여, 지금 무엇을 고치고 있는지 잊지 않아요.</div>
     </div>
+    <p class="limited"><span class="tag">비공개 테스트 기간에만</span>정식 출시 뒤 <b>유료</b>가 되는 AI 코치의 맞춤 루틴(선착순 12명), AI 코치의 실시간 쉐도우 피드백, 교류전 신청을 지금은 <b>무료로</b> 쓸 수 있어요.</p>
     <p class="cta"><b style="color:var(--ink)">OctaLink</b> 안드로이드 비공개 테스트 중 · 테스터 신청: <a href="https://ljy9969.github.io/OctaLink/tester/">ljy9969.github.io/OctaLink/tester</a></p>
   </section>
   <div class="pno">5 / 5</div>

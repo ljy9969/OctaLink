@@ -7,7 +7,7 @@
 <style>
   /* 무료 자료 1 — 휴대폰에 저장해 보는 세로 한 장(PDF). build.sh 가 크롬으로 PDF 를 만든다.
      페이지 크기는 내용 높이에 맞춘 값 — 내용을 바꾸면 미리보기로 넘치지 않는지 확인. */
-  @page { size: 540px 2210px; margin: 0; }
+  @page { size: 540px 2310px; margin: 0; }
   :root { --ink: #121318; --muted: #5E5E67; --line: #E2DDD4; --paper: #F7F5F1; --blood: #C8102E; }
   * { box-sizing: border-box; margin: 0; }
   html, body { background: #FFFFFF; }
@@ -45,6 +45,10 @@
   .app ul { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 10px; }
   .app li { font-size: 13px; color: #C9C9D0; line-height: 1.55; }
   .app li b { display: block; font-size: 14px; color: #FFFFFF; }
+  /* 희소성 — 비공개 테스트 기간에만 유료 기능 무료(AI 맞춤 루틴은 실제로 선착순 12명이라 그대로 밝힌다) */
+  .app .limited { margin-top: 14px; padding: 11px 13px; border: 1.5px solid #FF5A6E; border-radius: 10px; font-size: 13px; line-height: 1.55; color: #E6E4DF; }
+  .app .limited .tag { display: block; margin-bottom: 3px; font-size: 11.5px; font-weight: 900; color: #FF5A6E; letter-spacing: 0.02em; }
+  .app .limited b { color: #FFFFFF; font-weight: 900; }
   .app .cta { margin-top: 14px; padding-top: 12px; border-top: 1px solid #34353D; font-size: 13px; color: #C9C9D0; }
   .app .cta a { color: #FF5A6E; font-weight: 900; text-decoration: none; }
   .qs { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
@@ -126,9 +130,10 @@
     <h3>다음 스파링까지, <b>OctaLink</b>가 같이 갑니다</h3>
     <ul>
       <li><b>코치님 한 줄 코멘트</b>수업 뒤 코치님이 남긴 말이 프로필에 쌓여, 다음 스파링 전에 다시 볼 수 있어요.</li>
-      <li><b>AI 쉐도우 코치</b>휴대폰 카메라로 잽 횟수를 세고, 가드가 내려가거나 턱이 들리면 바로 알려 줘요. 영상은 휴대폰 밖으로 나가지 않아요.</li>
+      <li><b>AI 코치의 실시간 쉐도우 피드백</b>휴대폰 카메라로 잽 횟수를 세고, 가드가 내려가거나 턱이 들리면 바로 알려 줘요. 영상은 휴대폰 밖으로 나가지 않아요.</li>
       <li><b>AI 코치의 맞춤 루틴</b>가장 낮은 두 축을 골라 요일별 드릴을 동작 그림·설명과 함께 짜 줘요.</li>
     </ul>
+    <p class="limited"><span class="tag">비공개 테스트 기간에만</span>정식 출시 뒤 <b>유료</b>가 되는 AI 코치의 맞춤 루틴(선착순 12명), AI 코치의 실시간 쉐도우 피드백, 교류전 신청을 지금은 <b>무료로</b> 쓸 수 있어요.</p>
     <p class="cta">안드로이드 비공개 테스트 중 · 테스터 신청: <a href="https://ljy9969.github.io/OctaLink/tester/">ljy9969.github.io/OctaLink/tester</a></p>
   </section>
 </main>

@@ -126,6 +126,26 @@ def link(p, url: str, text: str, size: float | None = None) -> None:
     p._p.append(h)
 
 
+# 희소성 — 비공개 테스트 기간에만 유료 기능 무료(AI 맞춤 루틴은 실제로 선착순 12명이라 그대로 밝힌다).
+LIMITED = [
+    ("비공개 테스트 기간에만 ", BLOOD, True),
+    ("정식 출시 뒤 ", None, False),
+    ("유료", INK, True),
+    ("가 되는 AI 코치의 맞춤 루틴(선착순 12명), AI 코치의 실시간 쉐도우 피드백, 교류전 신청을 지금은 ", None, False),
+    ("무료로", INK, True),
+    (" 쓸 수 있어요.", None, False),
+]
+
+
+def limited(p, size=None) -> None:
+    for text, color, bold in LIMITED:
+        r = p.add_run(text)
+        r.bold = bold
+        r.font.color.rgb = color or MUTED
+        if size:
+            r.font.size = Pt(size)
+
+
 def app_line(d: Document) -> None:
     """1~3번 문서 끝 한 줄 — 앱 소개 + 테스터 신청."""
     p = d.add_paragraph()
@@ -134,6 +154,8 @@ def app_line(d: Document) -> None:
                   "안드로이드 비공개 테스트 중 · 관장님 테스터 신청: ")
     r.font.size, r.font.color.rgb = Pt(9), MUTED
     link(p, TESTER_URL, TESTER_TEXT, 9)
+    p = d.add_paragraph()
+    limited(p, 9)
 
 
 def app_box(d: Document) -> None:
@@ -160,6 +182,8 @@ def app_box(d: Document) -> None:
         r.font.color.rgb = MUTED
     p = cell.add_paragraph()
     p.paragraph_format.space_before = Pt(4)
+    limited(p)
+    p = cell.add_paragraph()
     r = p.add_run("OctaLink")
     r.bold, r.font.color.rgb = True, INK
     r = p.add_run(" 안드로이드 비공개 테스트 중 · 관장님 테스터 신청: ")
