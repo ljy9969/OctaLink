@@ -75,18 +75,22 @@ export const MAGNETS = {
     thing: "체크리스트",
     page: "promo/squeeze/1-first-sparring.html",
     file: "free/files/first-sparring.pdf",
+    /** 인쇄용 A4 한 장 — 휴대폰용(세로로 긴 한 장)은 종이에 맞추면 글자가 4~5pt 로 줄어든다. */
+    print: "free/files/first-sparring-a4.pdf",
   },
   "six-axis": {
     title: "육각형 스킬셋 자가진단표",
     thing: "자가진단표",
     page: "promo/squeeze/2-six-axis.html",
     file: "free/files/six-axis.pdf",
+    print: null, // 이미 A4
   },
   "exchange-kit": {
     title: "첫 교류전 운영 키트",
     thing: "운영 키트",
     page: "promo/squeeze/3-exchange-kit.html",
     file: "free/files/exchange-kit.zip",
+    print: null, // 워드 파일
   },
 } as const;
 export type MagnetId = keyof typeof MAGNETS;
@@ -337,8 +341,11 @@ ${esc(SENDER_NAME)} · ${esc(SENDER_ORG)} · 문의 ${esc(CONTACT_EMAIL)}`,
 export function deliveryMail(p: {
   magnet: MagnetId; name: string | null; fileUrl: string; unsubUrl: string; consentAgreedAt: number | null;
   betaReceived?: boolean;
+  /** 인쇄용 A4 파일 주소 — 있으면 휴대폰용과 나란히 두 버튼으로 준다. */
+  printUrl?: string | null;
 }): Mail {
   const m = MAGNETS[p.magnet];
+  const two = !!p.printUrl;
   const hello = p.name ? `${p.name}님, ` : "";
   const notice = p.consentAgreedAt != null ? consentNotice(p.consentAgreedAt) : null;
   const keep = notice || p.betaReceived ?
@@ -350,7 +357,7 @@ export function deliveryMail(p: {
   const text = [
     `${hello}신청하신 ${m.title}입니다.`,
     "",
-    `내려받기: ${p.fileUrl}`,
+    ...(two ? [`휴대폰용 내려받기: ${p.fileUrl}`, `인쇄용(A4) 내려받기: ${p.printUrl}`] : [`내려받기: ${p.fileUrl}`]),
     "",
     ...(beta && steps ? [beta, steps.text, ""] : []),
     "직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다.",
@@ -361,8 +368,10 @@ export function deliveryMail(p: {
   ].join("\n");
   const html = layout(
     `<p style="margin:0 0 6px;font-size:20px;font-weight:900">${esc(hello)}신청하신 ${esc(m.title)}입니다.</p>
-<p style="margin:0 0 22px;color:#55545C">아래 버튼을 누르면 내려받을 수 있습니다.</p>
-<p style="margin:0 0 22px"><a href="${esc(p.fileUrl)}" style="display:inline-block;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">${esc(m.thing)} 내려받기</a></p>
+<p style="margin:0 0 22px;color:#55545C">${two ?
+    "휴대폰에 저장해 보는 세로 한 장과 종이에 뽑아 쓰는 A4 한 장, 두 가지로 드립니다." :
+    "아래 버튼을 누르면 내려받을 수 있습니다."}</p>
+<p style="margin:0 0 22px"><a href="${esc(p.fileUrl)}" style="display:inline-block;margin:0 6px 6px 0;background:#C8102E;color:#FFFFFF;text-decoration:none;font-weight:900;padding:13px 22px;border-radius:8px">${two ? "휴대폰용 " : ""}${esc(m.thing)} 내려받기</a>${two ? `<a href="${esc(p.printUrl!)}" style="display:inline-block;margin:0 6px 6px 0;background:#FFFFFF;color:#C8102E;border:2px solid #C8102E;text-decoration:none;font-weight:900;padding:11px 20px;border-radius:8px">인쇄용(A4) ${esc(m.thing)} 내려받기</a>` : ""}</p>
 ${beta && steps ? `<div style="margin:0 0 16px;padding:14px 16px;background:#FFFFFF;border:1px solid #DDD7CC;border-radius:8px"><p style="margin:0 0 10px;font-weight:900">${esc(beta)}</p>${steps.html}</div>` : ""}
 <p style="margin:0;font-size:13px;color:#55545C">직접 신청하지 않으셨다면 이 메일은 무시하셔도 됩니다. ${esc(keep)}</p>
 ${notice ? notice.html : ""}`,

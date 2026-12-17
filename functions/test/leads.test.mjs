@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseLeadRequest, planLead, markSent, leadIdOf, parseUnsubParam, unsubParam, tokenMatches,
   deliveryMail, withdrawMail, reconfirmMail, unsubPage, kstDate, inviteMail, adminRemoveTesterMail, isGmail,
-  TESTING_URL, testerReceiptMail, RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
+  TESTING_URL, testerReceiptMail, MAGNETS, RETENTION_MS, RESEND_COOLDOWN_MS, RECONFIRM_EVERY_MS, RECONFIRM_LEAD_MS,
 } from '../lib/leads.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -189,6 +189,23 @@ test('deliveryMail: 비공개 테스트 접수 안내는 새로 동의했을 때
   assert.ok(m.html.includes('① 테스터 그룹 가입') && m.html.includes('② 테스트 참여·설치'));
   assert.ok(m.text.includes('수신 거부하실 때까지 보관'));
   assert.ok(!deliveryMail(base).text.includes('비공개 테스트'));
+});
+
+test('deliveryMail: 인쇄용 A4 링크가 있으면 휴대폰용과 나란히', () => {
+  const base = { magnet: 'first-sparring', name: null, fileUrl: 'https://x/f.pdf', unsubUrl: 'https://x/u', consentAgreedAt: null };
+  const m = deliveryMail({ ...base, printUrl: 'https://x/f-a4.pdf' });
+  assert.ok(m.text.includes('휴대폰용 내려받기: https://x/f.pdf'));
+  assert.ok(m.text.includes('인쇄용(A4) 내려받기: https://x/f-a4.pdf'));
+  assert.ok(m.html.includes('href="https://x/f.pdf"') && m.html.includes('휴대폰용 체크리스트 내려받기'));
+  assert.ok(m.html.includes('href="https://x/f-a4.pdf"') && m.html.includes('인쇄용(A4) 체크리스트 내려받기'));
+  // 인쇄용이 없는 자료는 예전 그대로
+  const plain = deliveryMail({ ...base, magnet: 'six-axis' });
+  assert.ok(plain.text.includes('내려받기: https://x/f.pdf'));
+  assert.ok(!plain.text.includes('인쇄용') && !plain.html.includes('인쇄용') && !plain.text.includes('휴대폰용'));
+  // 파일 경로 — scripts/lead-magnets/build.sh 가 만드는 이름과 같아야 한다
+  assert.equal(MAGNETS['first-sparring'].print, 'free/files/first-sparring-a4.pdf');
+  assert.equal(MAGNETS['six-axis'].print, null);
+  assert.equal(MAGNETS['exchange-kit'].print, null);
 });
 
 test('inviteMail·adminRemoveTesterMail: 설치 링크와 이스케이프', () => {

@@ -64,6 +64,10 @@ const fnBase = () => `https://${REGION}-${process.env.GCLOUD_PROJECT}.cloudfunct
 const unsubUrlOf = (id: string, token: string) =>
   `${fnBase()}/leadUnsubscribe?t=${encodeURIComponent(unsubParam(id, token))}`;
 const fileUrlOf = (m: MagnetId) => `${PAGES_BASE}/${MAGNETS[m].file}`;
+const printUrlOf = (m: MagnetId) => {
+  const f = MAGNETS[m].print;
+  return f ? `${PAGES_BASE}/${f}` : null;
+};
 const masked = (id: string) => id.slice(0, 8);
 
 /** IP 당 10분 5회 — 이 인스턴스 메모리에서만 센다(IP 를 저장하지 않음). maxInstances 가 작아 이 정도로 충분. */
@@ -162,6 +166,7 @@ export const leadSignup = onRequest(
           magnet: r.magnet,
           name: plan.doc.name,
           fileUrl: fileUrlOf(r.magnet),
+          printUrl: printUrlOf(r.magnet),
           unsubUrl,
           consentAgreedAt,
           betaReceived: plan.newlyBeta,

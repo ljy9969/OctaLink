@@ -54,16 +54,67 @@
   .qs { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
   footer { margin: 22px 30px 0; padding: 14px 0 26px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
   footer b { color: var(--ink); }
+  .only-a4 { display: none; }
+
+  /* 인쇄용 A4 한 장 — 주소 끝에 ?a4 를 붙이면 이 모양(build.sh 가 first-sparring-a4.pdf 로 만든다).
+     종이에 뽑는 판이라 어두운 바탕은 테두리로 바꿔 잉크를 아끼고, 두 단으로 한 장에 담는다.
+     본문은 12px(9pt) 아래로 줄이지 않는다 — 넘치면 두 장으로 나눌 것. */
+  .a4 .only-a4 { display: inline; }
+  .a4 .only-phone { display: none; }
+  .a4 body { width: auto; font-size: 12px; line-height: 1.5; }
+  .a4 header { background: none; color: var(--ink); padding: 0 0 10px; border-bottom: 3px solid var(--ink);
+    display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 2px 24px; }
+  .a4 .brand { grid-column: 1 / -1; }
+  .a4 h1 { font-size: 30px; margin-top: 0; }
+  .a4 h1 br { display: none; }
+  .a4 h1 em { color: var(--blood); }
+  .a4 header p { margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
+  .a4 main { padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; align-items: start; }
+  .a4 .phase { margin-top: 12px; font-size: 11px; }
+  .a4 .item { grid-template-columns: 16px 1fr; gap: 9px; padding: 7px 0; }
+  .a4 .item i { width: 15px; height: 15px; }
+  .a4 .item h2 { font-size: 13.5px; }
+  .a4 .item p { margin-top: 2px; }
+  .a4 .item ol { margin-top: 3px; }
+  .a4 .say { margin-top: 4px; padding: 5px 10px; }
+  .a4 .box { margin-top: 12px; padding: 11px 14px; border-radius: 10px; }
+  .a4 .box h3 { font-size: 13.5px; }
+  .a4 .fill { margin-top: 8px; gap: 4px; }
+  .a4 .fill div { grid-template-columns: 92px 1fr; font-size: 12px; }
+  .a4 .fill div span { height: 33px; }
+  .a4 .qs { margin-top: 6px; gap: 3px; }
+  .a4 .app { margin-top: 12px; background: none; color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; padding: 12px 14px; }
+  .a4 .app h3 { font-size: 14px; }
+  .a4 .app h3 b { color: var(--blood); }
+  .a4 .app ul { margin-top: 8px; gap: 6px; }
+  .a4 .app li { font-size: 12px; color: #3C3D45; }
+  .a4 .app li b { font-size: 12.5px; color: var(--ink); }
+  .a4 .app .limited { margin-top: 9px; padding: 8px 10px; font-size: 12px; color: #3C3D45; border-color: var(--blood); }
+  .a4 .app .limited .tag { font-size: 11px; color: var(--blood); }
+  .a4 .app .limited b { color: var(--ink); }
+  .a4 .app .cta { margin-top: 9px; padding-top: 8px; border-top-color: var(--line); font-size: 12px; color: #3C3D45; }
+  .a4 .app .cta a { color: var(--blood); }
+  .a4 footer { margin: 12px 0 0; padding: 8px 0 0; font-size: 11px; }
 </style>
+<script>
+  // 주소 끝에 ?a4 가 붙으면 인쇄용 A4 판 — 종이 크기도 A4 로 바꾼다(위 @page 보다 뒤에 오므로 이긴다).
+  if (/[?&]a4\b/.test(location.search)) {
+    document.documentElement.classList.add('a4');
+    const s = document.createElement('style');
+    s.textContent = '@page { size: A4; margin: 11mm; }';
+    document.head.appendChild(s);
+  }
+</script>
 </head>
 <body>
 <header>
   <div class="brand">Octa<b>Link</b> · 무료 자료</div>
-  <h1>첫 스파링<br><em>생존</em> 체크리스트</h1>
+  <h1>첫 스파링 <br><em>생존</em> 체크리스트</h1>
   <p>링에 들어가기 전 5분. 체크하며 읽어 보세요.<br>체육관 규칙과 코치님 지시가 이 종이보다 먼저입니다.</p>
 </header>
 
 <main>
+  <div class="col">
   <div class="phase">들어가기 전</div>
   <div class="item"><i></i><div>
     <h2>마우스피스는 미리 물고 숨 쉬어 보기</h2>
@@ -99,7 +150,9 @@
       <li><span class="stop">숨이 막히거나</span> 가슴이 아플 때</li>
     </ol>
   </div></div>
+  </div>
 
+  <div class="col">
   <div class="phase">끝나고 바로</div>
   <div class="item"><i></i><div>
     <h2>잊기 전에 적어 둘 세 가지</h2>
@@ -107,7 +160,7 @@
   </div></div>
 
   <section class="box">
-    <h3>스파링 직후 기록 <small>캡처하거나 메모 앱에 옮겨 적으세요</small></h3>
+    <h3>스파링 직후 기록 <small class="only-phone">캡처하거나 메모 앱에 옮겨 적으세요</small><small class="only-a4">빈칸에 바로 적으세요</small></h3>
     <div class="fill">
       <div>날짜·상대<span></span></div>
       <div>정한 강도<span></span></div>
@@ -136,6 +189,7 @@
     <p class="limited"><span class="tag">비공개 테스트 기간에만</span>정식 출시 뒤 <b>유료</b>가 되는 AI 코치의 맞춤 루틴(선착순 12명), AI 코치의 실시간 쉐도우 피드백, 교류전 신청(체육관 소속으로 가입한 경우)을 지금은 <b>무료로</b> 쓸 수 있어요.</p>
     <p class="cta">안드로이드 비공개 테스트 중 · 테스터 신청: <a href="https://ljy9969.github.io/OctaLink/tester/">ljy9969.github.io/OctaLink/tester</a></p>
   </section>
+  </div>
 </main>
 
 <footer>
