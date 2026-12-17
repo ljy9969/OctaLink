@@ -9,6 +9,8 @@
   // 테스터 Google 그룹(누구나 가입) — Play Console 비공개 테스트 테스터 그룹이라 가입하면 바로 테스터가 된다.
   const GROUP_URL = 'https://groups.google.com/g/octalink-testers';
   const TESTING_URL = 'https://play.google.com/apps/testing/com.unboundapex.octalink';
+  // 테스트 참여 화면의 'download it on Google Play' 부분 캡처 — 이 스크립트와 같은 폴더(테스터 페이지에서도 경로가 맞게)
+  const PLAY_SHOT = new URL('play-download-link.png', document.currentScript.src).href;
 
   const form = document.getElementById('optin');
   const status = document.getElementById('status');
@@ -43,11 +45,18 @@
   const install = document.createElement('div');
   install.className = 'install';
   install.hidden = true;
-  const step = (href, label, text) =>
-    `<li><a class="go" href="${href}" target="_blank" rel="noopener">${label}</a><span>${text}</span></li>`;
+  const step = (href, label, text, extra = '') =>
+    `<li><a class="go" href="${href}" target="_blank" rel="noopener">${label}</a><span>${text}</span>${extra}</li>`;
+  // 공개 버전을 따로 설치하면 비공개 테스터로 집계되지 않을 수 있다 — 테스트 참여 화면의 링크로 설치하게 한다.
+  const playWarn = '<div class="install-warn">'
+    + "<p><b>Play 스토어에서 직접 검색해 공개 버전을 설치하면 비공개 테스터로 집계되지 않을 수 있어요.</b> "
+    + "꼭 테스트 참여 화면의 <b>'download it on Google Play'</b> 글자를 눌러 설치해 주세요.</p>"
+    + `<img src="${PLAY_SHOT}" alt="테스트 참여 화면의 문장 'If you don't have the OctaLink app installed, download it on Google Play.' 중 'download it on Google Play' 글자에 빨간 테두리" width="1040" height="112" loading="lazy">`
+    + '<p class="install-hint">한국어 화면이라면 같은 자리의 Google Play 링크를 누르세요.</p>'
+    + '</div>';
   install.innerHTML = '<p class="install-title">바로 설치하기 <small>안드로이드</small></p><ol>'
     + step(GROUP_URL, '① 테스터 그룹 가입', "방금 적은 Gmail로 로그인한 상태에서 '그룹 가입'을 누르면 테스터로 등록돼요.")
-    + step(TESTING_URL, '② 테스트 참여·설치', "휴대폰에서 열어 '테스터 되기'를 누르고, 이어서 Play 스토어에서 OctaLink를 설치해요.")
+    + step(TESTING_URL, '② 테스트 참여·설치', "휴대폰에서 열어 '테스터 되기'를 누른 뒤, 같은 화면의 'download it on Google Play' 글자를 눌러 설치해요.", playWarn)
     + '</ol><p class="install-note">그룹 가입이 반영되기까지 몇 분 걸릴 수 있어요. 같은 링크를 메일로도 보내 드렸어요.</p>';
   status.after(install);
   // [필수] 동의 전에는 받기 버튼을 끄고, 왜 꺼져 있는지 버튼 위에 한 줄로 알린다. 보내는 중에도 끈다.
