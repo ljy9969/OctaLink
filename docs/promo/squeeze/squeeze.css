@@ -98,6 +98,9 @@ details { margin-left: 24px; }
   border-radius: 12px;
 }
 .beta-call { font-size: 12px; font-weight: 900; color: var(--blood); letter-spacing: 0.01em; }
+/* 체크 상자 위 한 줄 — 비공개 테스트 기간 한정 무료(희소성). AI 맞춤 루틴은 실제로 선착순 12명 */
+.beta-free { font-size: 12.5px; line-height: 1.55; color: var(--ink); }
+.consent .beta .beta-free b { color: var(--blood); font-weight: 900; }
 .consent .beta label span { font-size: 14px; font-weight: 700; color: var(--ink); }
 .consent .beta b { color: var(--blood); }
 .consent .beta input { width: 18px; height: 18px; margin-top: 2px; }
