@@ -100,10 +100,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var roundDeck: List<Scenario> = deck
     /** 마지막 [start] 의 조건(약한 상황만 다시 했는지) — "한 번 더"는 같은 조건으로. */
     private var lastOnly: List<Scenario>? = null
-    private var pausedTotal = 0L
-    private var pausedAt: Long? = null
-    /** 시작 직후 가로 전환을 기다리는 동안의 시작 시각(null = 기다리지 않음). 이 동안 게임 시계는 멈춘다. */
-    private var waitingSince: Long? = null
+    /** 게임 시계 — 멈춘 시간·시작 직후 가로 전환 대기 시간을 뺀다. */
+    private val gameClock = GameClock()
     private val effects = mutableListOf<ActiveEffect>()
     private var banner: Feedback? = null
     private var bannerUntil = 0L
@@ -115,10 +113,9 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var recordSaved = false
 
     /** 멈춘 상태인지(뒤로 가기 = 이어 하기). */
-    val isPaused: Boolean get() = pausedAt != null
+    val isPaused: Boolean get() = gameClock.paused
 
-    private fun gameNow(real: Long) =
-        real - pausedTotal - (pausedAt?.let { real - it } ?: 0L) - (waitingSince?.let { real - it } ?: 0L)
+    private fun gameNow(real: Long) = gameClock.now(real)
 
     fun updateSettings(s: SparringSettings) {
         settings = s
@@ -135,9 +132,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     fun start(only: List<Scenario>? = null, real: Long = SystemClock.uptimeMillis()) {
         lastOnly = only
         roundDeck = only ?: deck
-        pausedTotal = 0
-        pausedAt = null
-        waitingSince = real
+        gameClock.restart(real)
         effects.clear()
         banner = null
         freezeUntil = 0
@@ -164,17 +159,14 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 화면이 가로가 된 뒤(또는 기다리다 못 바꾸면) 게임 시계를 흘리기 시작한다. 기다리는 중이 아니면 아무것도 안 한다. */
     fun beginClock(real: Long = SystemClock.uptimeMillis()) {
-        val w = waitingSince ?: return
-        pausedTotal += real - w
-        waitingSince = null
-        if (settings.sound) sounds.play(Sfx.BELL)
+        if (gameClock.begin(real) && settings.sound) sounds.play(Sfx.BELL)
     }
 
     /** 매 화면 프레임마다 부른다. */
     fun onFrame(real: Long = SystemClock.uptimeMillis()) {
         if (step != SparringStep.PLAY) return
         val now = gameNow(real)
-        if (pausedAt == null && waitingSince == null) {
+        if (gameClock.running) {
             practice?.let { e -> handlePractice(e.tick(now), now) }
             learn?.let { e -> handleJudge(e.tick(now), now, e.scenario) }
         }
@@ -184,18 +176,18 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     fun press(action: Action, real: Long = SystemClock.uptimeMillis()) {
         val e = practice ?: return
-        if (pausedAt != null || waitingSince != null || step != SparringStep.PLAY) return
+        if (!gameClock.running || step != SparringStep.PLAY) return
         val now = gameNow(real)
         handlePractice(e.press(action, now), now)
     }
 
     fun choose(i: Int, real: Long = SystemClock.uptimeMillis()) {
-        if (pausedAt != null || waitingSince != null) return
+        if (!gameClock.running) return
         learn?.choose(i, gameNow(real))
     }
 
     fun nextLearn(real: Long = SystemClock.uptimeMillis()) {
-        if (pausedAt != null || waitingSince != null) return
+        if (!gameClock.running) return
         val e = learn ?: return
         e.next(gameNow(real))
         if (e.stage == LearnStage.DONE) {
@@ -205,23 +197,19 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pause(real: Long = SystemClock.uptimeMillis()) {
-        if (step != SparringStep.PLAY || pausedAt != null) return
+        if (step != SparringStep.PLAY) return
         // 시계 대기 중이면 종소리 없이 대기를 풀고(게임 시간은 그대로) 바로 일시정지로 들어간다
-        waitingSince?.let { pausedTotal += real - it }
-        waitingSince = null
-        pausedAt = real
+        gameClock.pause(real)
     }
 
     fun resume(real: Long = SystemClock.uptimeMillis()) {
-        pausedAt?.let { pausedTotal += real - it }
-        pausedAt = null
+        gameClock.resume(real)
     }
 
     fun quit() {
         practice = null
         learn = null
-        pausedAt = null
-        waitingSince = null
+        gameClock.stop()
         step = SparringStep.SETUP
     }
 
@@ -335,7 +323,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         val fr = if (now < freezeUntil) frozen ?: live else live.also { frozen = it }
         val clip = library[fr.clipId] ?: library["guard"]!!
         val pose = clip.poseAt(fr.clipTimeMs)
-        val paused = pausedAt != null
+        val paused = gameClock.paused
         if (p != null) {
             val s = p.scenario
             val key = s?.id to p.clipStartMs
