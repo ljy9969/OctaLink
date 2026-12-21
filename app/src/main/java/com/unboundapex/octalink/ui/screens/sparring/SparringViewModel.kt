@@ -1,0 +1,336 @@
+package com.unboundapex.octalink.ui.screens.sparring
+
+import android.app.Application
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import com.unboundapex.octalink.data.sparring.judge.JudgeEvent
+import com.unboundapex.octalink.data.sparring.motion.Hand
+import com.unboundapex.octalink.data.sparring.motion.MotionLibrary
+import com.unboundapex.octalink.data.sparring.motion.Pose
+import com.unboundapex.octalink.data.sparring.play.EngineEvent
+import com.unboundapex.octalink.data.sparring.play.LearnEngine
+import com.unboundapex.octalink.data.sparring.play.LearnStage
+import com.unboundapex.octalink.data.sparring.play.OpponentFrame
+import com.unboundapex.octalink.data.sparring.play.PracticeEngine
+import com.unboundapex.octalink.data.sparring.play.RoundSummary
+import com.unboundapex.octalink.data.sparring.play.Speed
+import com.unboundapex.octalink.data.sparring.record.SparringRecord
+import com.unboundapex.octalink.data.sparring.record.SparringStore
+import com.unboundapex.octalink.data.sparring.script.Action
+import com.unboundapex.octalink.data.sparring.script.Choice
+import com.unboundapex.octalink.data.sparring.script.Scenario
+import com.unboundapex.octalink.data.sparring.script.ScenarioDeck
+import kotlin.random.Random
+
+enum class SparringMode { LEARN, PRACTICE }
+enum class SparringStep { SETUP, PLAY, FEAR_AFTER, RESULT }
+
+data class SparringSettings(
+    val mode: SparringMode = SparringMode.LEARN,
+    val speed: Speed = Speed.SLOW,
+    val roundMs: Long = 60_000,
+    val sound: Boolean = true,
+    val vibration: Boolean = true,
+    /** 시작 전 두려움 점수(0~10). null = 건너뜀. */
+    val fearBefore: Int? = 5,
+)
+
+/** 플레이 화면 한 장면. */
+data class PlayUi(
+    val pose: Pose,
+    val glow: Float,
+    val glowHand: Hand?,
+    val effects: List<ActiveEffect>,
+    val nowMs: Long,
+    val topLeft: String,
+    val topRight: String,
+    /** 연습 보조 표시 — 정답 키 칩. 보조 표시가 꺼졌거나 배우기면 빈 목록. */
+    val cue: List<String>,
+    val cueDone: Int,
+    val glowKey: Action?,
+    val banner: Feedback?,
+    val learnStage: LearnStage?,
+    val situation: String?,
+    val choices: List<Choice>,
+    val chosen: Choice?,
+    val isLastScenario: Boolean,
+    val paused: Boolean,
+)
+
+class SparringViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = SparringStore(app)
+    val library: MotionLibrary = MotionLibrary.fromAssets(app.assets)
+
+    /** 좌표 파일이 있는 상황만 쓴다(깨진 파일이 있으면 그 상황만 빠진다). */
+    val deck: List<Scenario> = ScenarioDeck.all.filter { library[it.clipId] != null }
+    val loadFailed: Boolean get() = deck.isEmpty() || library["guard"] == null
+
+    private val sounds = SparringSounds(app)
+    private val haptics = SparringHaptics(app)
+    private val reduceMotion =
+        Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+    var step by mutableStateOf(SparringStep.SETUP)
+        private set
+    var settings by mutableStateOf(SparringSettings(sound = store.soundOn, vibration = store.vibrationOn))
+        private set
+    var noticeSeen by mutableStateOf(store.noticeSeen)
+        private set
+    var play by mutableStateOf<PlayUi?>(null)
+        private set
+    var summary by mutableStateOf<RoundSummary?>(null)
+        private set
+    var fearAfter by mutableStateOf<Int?>(null)
+        private set
+    var roundMode by mutableStateOf(SparringMode.LEARN)
+        private set
+
+    /** 플레이 화면에 들어오기 전 화면 방향 — 나갈 때 되돌린다(화면 회전으로 다시 만들어져도 유지). */
+    var originalOrientation: Int? = null
+
+    private var practice: PracticeEngine? = null
+    private var learn: LearnEngine? = null
+    private var roundDeck: List<Scenario> = deck
+    private var pausedTotal = 0L
+    private var pausedAt: Long? = null
+    private val effects = mutableListOf<ActiveEffect>()
+    private var banner: Feedback? = null
+    private var bannerUntil = 0L
+    private var freezeUntil = 0L
+    private var frozen: OpponentFrame? = null
+    private var cueDone = 0
+    private var cueKey: Pair<String?, Long>? = null
+
+    private fun gameNow(real: Long) = real - pausedTotal - (pausedAt?.let { real - it } ?: 0L)
+
+    fun updateSettings(s: SparringSettings) {
+        settings = s
+        store.soundOn = s.sound
+        store.vibrationOn = s.vibration
+    }
+
+    fun acceptNotice() {
+        noticeSeen = true
+        store.noticeSeen = true
+    }
+
+    /** [only] 가 있으면(가장 약한 상황만 다시) 그 상황들로 연습 라운드를 한다. */
+    fun start(only: List<Scenario>? = null, real: Long = SystemClock.uptimeMillis()) {
+        roundDeck = only ?: deck
+        pausedTotal = 0
+        pausedAt = null
+        effects.clear()
+        banner = null
+        freezeUntil = 0
+        frozen = null
+        cueDone = 0
+        cueKey = null
+        summary = null
+        fearAfter = null
+        val now = gameNow(real)
+        val random = Random(real)
+        if (settings.mode == SparringMode.LEARN && only == null) {
+            roundMode = SparringMode.LEARN
+            practice = null
+            learn = LearnEngine(roundDeck, library, settings.speed, random).also { it.start(now) }
+        } else {
+            roundMode = SparringMode.PRACTICE
+            learn = null
+            practice = PracticeEngine(roundDeck, library, settings.speed, settings.roundMs, random).also { it.start(now) }
+        }
+        if (settings.sound) sounds.play(Sfx.BELL)
+        step = SparringStep.PLAY
+        onFrame(real)
+    }
+
+    /** 매 화면 프레임마다 부른다. */
+    fun onFrame(real: Long = SystemClock.uptimeMillis()) {
+        if (step != SparringStep.PLAY) return
+        val now = gameNow(real)
+        if (pausedAt == null) {
+            practice?.let { e -> handlePractice(e.tick(now), now) }
+            learn?.let { e -> handleJudge(e.tick(now), now, e.scenario) }
+        }
+        if (step != SparringStep.PLAY) return   // 라운드가 방금 끝났으면 화면이 바뀐다
+        play = buildUi(now)
+    }
+
+    fun press(action: Action, real: Long = SystemClock.uptimeMillis()) {
+        val e = practice ?: return
+        if (pausedAt != null || step != SparringStep.PLAY) return
+        val now = gameNow(real)
+        handlePractice(e.press(action, now), now)
+    }
+
+    fun choose(i: Int, real: Long = SystemClock.uptimeMillis()) {
+        if (pausedAt != null) return
+        learn?.choose(i, gameNow(real))
+    }
+
+    fun nextLearn(real: Long = SystemClock.uptimeMillis()) {
+        val e = learn ?: return
+        e.next(gameNow(real))
+        if (e.stage == LearnStage.DONE) finishRound(e.tally.summary())
+    }
+
+    fun pause(real: Long = SystemClock.uptimeMillis()) {
+        if (step == SparringStep.PLAY && pausedAt == null) pausedAt = real
+    }
+
+    fun resume(real: Long = SystemClock.uptimeMillis()) {
+        pausedAt?.let { pausedTotal += real - it }
+        pausedAt = null
+    }
+
+    fun quit() {
+        practice = null
+        learn = null
+        pausedAt = null
+        step = SparringStep.SETUP
+    }
+
+    fun submitFearAfter(v: Int?) {
+        fearAfter = v
+        saveRecord()
+        step = SparringStep.RESULT
+    }
+
+    fun retryWeakest() {
+        val id = summary?.weakestId ?: return
+        start(only = deck.filter { it.id == id })
+    }
+
+    fun again() = start()
+
+    fun backToSetup() {
+        step = SparringStep.SETUP
+    }
+
+    private fun handlePractice(events: List<EngineEvent>, now: Long) {
+        val e = practice ?: return
+        for (ev in events) {
+            when (ev) {
+                is EngineEvent.Judge -> handleJudge(listOf(ev.event), now, e.scenario)
+                is EngineEvent.ScenarioDone -> if (ev.streakBonus > 0) {
+                    banner = Feedback(text = "연속 ${e.tally.streak}번 성공", sub = "+${ev.streakBonus}점", tone = Tone.GOOD)
+                    bannerUntil = now + BANNER_MS
+                }
+                EngineEvent.RoundOver -> {
+                    if (settings.sound) sounds.play(Sfx.BELL)
+                    if (settings.vibration) haptics.play(Haptic.ROUND_END)
+                    finishRound(e.tally.summary())
+                    return
+                }
+            }
+        }
+    }
+
+    private fun handleJudge(events: List<JudgeEvent>, now: Long, scenario: Scenario?) {
+        for (e in events) {
+            if (e is JudgeEvent.Dodged || e is JudgeEvent.CounterLanded) cueDone++
+            val base = FeedbackMap.of(e) ?: continue
+            val f = if (e is JudgeEvent.Hurt && scenario != null) {
+                base.copy(sub = "${base.sub} · 정답 ${scenario.answerChips.joinToString(" › ")}")
+            } else {
+                base
+            }
+            if (settings.sound) f.sfx?.let { sounds.play(it, f.rate) }
+            if (settings.vibration) f.haptic?.let { haptics.play(it) }
+            if (!reduceMotion) {
+                f.visual?.let { v ->
+                    effects += ActiveEffect(v, now)
+                    if (v == Visual.SPARK || v == Visual.SPARK_BIG) freezeUntil = now + HIT_STOP_MS
+                }
+            }
+            if (f.text != null) {
+                banner = f
+                bannerUntil = now + BANNER_MS
+            }
+        }
+    }
+
+    private fun finishRound(s: RoundSummary) {
+        summary = s
+        practice = null
+        learn = null
+        if (settings.fearBefore != null) {
+            step = SparringStep.FEAR_AFTER
+        } else {
+            saveRecord()
+            step = SparringStep.RESULT
+        }
+    }
+
+    private fun saveRecord() {
+        val s = summary ?: return
+        runCatching {   // 저장에 실패해도 결과 화면은 보여 준다
+            store.add(
+                SparringRecord(
+                    System.currentTimeMillis(), roundMode.name.lowercase(), settings.speed.name.lowercase(),
+                    settings.fearBefore, fearAfter, s,
+                ),
+            )
+        }
+    }
+
+    private fun buildUi(now: Long): PlayUi {
+        effects.removeAll { now - it.startMs > it.visual.durationMs }
+        if (banner != null && now > bannerUntil) banner = null
+        val p = practice
+        val l = learn
+        val live = p?.frame(now) ?: l?.frame(now) ?: OpponentFrame("guard", 0f)
+        val fr = if (now < freezeUntil) frozen ?: live else live.also { frozen = it }
+        val clip = library[fr.clipId] ?: library["guard"]!!
+        val pose = clip.poseAt(fr.clipTimeMs)
+        val paused = pausedAt != null
+        if (p != null) {
+            val s = p.scenario
+            val key = s?.id to p.clipStartMs
+            if (key != cueKey) {
+                cueKey = key
+                cueDone = 0
+            }
+            val assist = p.showAssist()
+            val answer = s?.let { it.defenses + it.counter }.orEmpty()
+            return PlayUi(
+                pose, fr.glow, fr.glowHand, effects.toList(), now,
+                topLeft = "연습 · ${clock(p.remainingMs(now))}",
+                topRight = "연속 ${p.tally.streak} · ${p.tally.score}점",
+                cue = if (assist) s?.answerChips.orEmpty() else emptyList(),
+                cueDone = cueDone,
+                glowKey = if (assist) answer.getOrNull(cueDone) else null,
+                banner = banner,
+                learnStage = null, situation = null, choices = emptyList(), chosen = null,
+                isLastScenario = false, paused = paused,
+            )
+        }
+        val e = l!!
+        return PlayUi(
+            pose, fr.glow, fr.glowHand, effects.toList(), now,
+            topLeft = "배우기 · 상황 ${e.index + 1} / ${roundDeck.size}",
+            topRight = "속도 ${settings.speed.label}",
+            cue = emptyList(), cueDone = 0, glowKey = null,
+            banner = banner,
+            learnStage = e.stage, situation = e.scenario.situation, choices = e.choices, chosen = e.chosen,
+            isLastScenario = e.index == roundDeck.lastIndex, paused = paused,
+        )
+    }
+
+    override fun onCleared() {
+        sounds.release()
+    }
+
+    companion object {
+        const val HIT_STOP_MS = 70L
+        const val BANNER_MS = 900L
+
+        fun clock(ms: Long): String {
+            val s = (ms + 999) / 1000
+            return "%d:%02d".format(s / 60, s % 60)
+        }
+    }
+}
