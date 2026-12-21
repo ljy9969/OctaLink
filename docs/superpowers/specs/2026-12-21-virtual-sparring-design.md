@@ -1,7 +1,7 @@
 # 가상 스파링 설계
 
 - 날짜: 2026-12-21
-- 상태: 설계 확정(브레인스토밍) → 사용자 검토 → 구현 계획
+- 상태: 설계 확정 → 구현 계획 작성(`docs/superpowers/plans/2026-12-21-virtual-sparring-stage1.md`)
 - 앱: Android Kotlin/Compose (`app/src/main/java/com/unboundapex/octalink/`)
 - 화면 초안: `scripts/sparring-motion/mockup.html` (브라우저로 열기 — ①~⑦ 장면)
 
@@ -37,11 +37,11 @@
 
 진입: 홈의 "AI 쉐도우 코치" 카드 바로 아래 **"가상 스파링" 카드** → 시작 화면.
 
-1. **시작 화면** — 모드(배우기·연습), 속도(느리게 0.5배·보통·빠르게), 라운드 길이(1분·2분, 연습만), 소리·진동 스위치, 시작 전 두려움 점수(0~10, 건너뛰기 가능).
-2. **플레이 화면** — 가로 고정. 가운데 상대(원근 실루엣), 위쪽 정보(모드·남은 시간·점수·연속), 지시(보조 표시), 판정 글자.
+1. **시작 화면** — 모드(배우기·연습), 속도(느리게·보통·빠르게 — 4장의 시간 배수), 라운드 길이(1분·2분, 연습만), 소리·진동 스위치, 시작 전 두려움 점수(0~10, 건너뛰기 가능).
+2. **플레이 화면** — 가로 고정, 하단 탭 막대와 상태 표시줄 숨김. 가운데 상대(원근 실루엣), 위쪽 정보(모드·남은 시간·점수·연속), 지시(보조 표시), 판정 글자.
    - **배우기**: 예비 동작이 80% 진행된 순간 멈추고 보기 3개. 고르면 결과를 끝까지 재생(틀리면 맞는 장면, 맞으면 피하고 반격하는 장면)하고 해설을 띄운다. 시간 판정 없음. 상황 8개를 한 바퀴.
    - **연습**: 실시간. 왼손 방어 패드 5방향, 오른손 공격 버튼 4개.
-3. **결과 화면** — 제대로 반응한 상황 수, 평균 반응 속도, 상황별 성공률(가장 약한 상황 표시), 끝난 뒤 두려움 점수(시작 전과 나란히), "가장 약한 상황만 다시 하기", "한 라운드 더".
+3. **결과 화면** — 제대로 반응한 상황 수, 평균 반응 속도, 상황별 성공률(가장 약한 상황 표시), 끝난 뒤 두려움 점수(시작 전과 나란히), "가장 약한 상황만 다시 하기", "한 번 더".
 
 ### 키 (9개)
 
@@ -72,34 +72,35 @@
 
 ```
 data/sparring/
-  motion/   MotionClip, MotionLibrary, PoseBlend
+  motion/   Pose, MotionClip, MotionJson, MotionLibrary, Telegraph
   script/   Action, Scenario, ScenarioDeck, RoundPlanner
   judge/    InputEvent, ResponseJudge, Verdict
-  record/   SparringRecord, SparringRecordStore
+  record/   SparringRecord, RecordCodec, SparringStore
+  play/     PracticeEngine, LearnEngine, SessionTally, Speed
 ui/screens/sparring/
-  SparringHomeScreen, SparringPlayScreen, SparringResultScreen, SparringViewModel
-  OpponentCanvas, TapPad, ImpactEffects, SparringSounds
-app/src/main/assets/sparring/motions/*.json, sounds/*.ogg
-scripts/sparring-motion/   preview.html(좌표 파일 미리보기), make_sounds.py(효과음 합성), mockup.html
+  VirtualSparringScreen(한 경로 안에서 시작·플레이·결과 전환), SparringViewModel
+  OpponentCanvas, SparringCamera, TapPad, Feedback, SparringSounds, SparringHaptics
+app/src/main/assets/sparring/motions/*.json, app/src/main/res/raw/sparring_*.wav
+scripts/sparring-motion/   handmade_motions.py(손으로 만든 동작 → json), preview.html(좌표 파일 미리보기), make_sounds.py(효과음 합성), mockup.html
                            (2단계) mixamo_to_json.py
 ```
 
 | 부품 | 하는 일 |
 |---|---|
-| `MotionClip` | 상대 동작 하나. 관절 14개 3D 좌표의 **키 자세 + 시각(ms)** 목록과 표시(예비 동작 시작·타격 순간·끝). 손으로 만든 것과 Mixamo 에서 뽑은 것이 같은 형식. |
+| `MotionClip` | 상대 동작 하나. 관절 14개 3D 좌표의 **키 자세 + 시각(ms)** 목록과 표시(주먹마다 예비 동작 시작·타격 순간·손, 빈틈 시작, 끝). 원투처럼 주먹이 여럿인 동작도 한 파일. 손으로 만든 것과 Mixamo 에서 뽑은 것이 같은 형식. |
 | `MotionLibrary` | `assets/sparring/motions/*.json` 을 읽어 이름으로 찾아 준다. 깨진 파일은 건너뛰고 기록. |
-| `PoseBlend` | 시각 t 의 자세를 키 자세 사이 보간으로 계산. 동작과 동작 사이를 부드럽게 잇는다. |
+| `MotionClip.poseAt` | 시각 t 의 자세를 키 자세 사이 보간으로 계산. 모든 동작이 가드 자세로 시작·끝나서 동작끼리 이어도 튀지 않는다. |
 | `OpponentCanvas` | 자세를 원근 투영해 캡슐 실루엣으로 그린다(초안과 같은 방식). 예비 동작 경고 빛, 맞음·적중 효과 레이어 포함. |
 | `Action` | 키 9개(`GUARD, SLIP_LEFT, SLIP_RIGHT, DUCK_LEFT, DUCK_RIGHT, JAB, CROSS, HOOK, UPPERCUT`). 3단계에서 쉐도우 코치 `Technique` 과 대응표를 둔다. |
-| `Scenario` | 상황 하나: 상대 박자 목록(`Beat` — 공격·빈틈·속임 동작, 박자마다 정답 방어), 마지막 반격 정답, 배우기 보기 3개와 해설. **코드로 적어** 빌드 때 오타를 잡는다. |
+| `Scenario` | 상황 하나: 종류(공격·빈틈·속임 동작), 쓸 동작 이름, 상대 주먹마다 정답 방어(`defenses`, 순서대로), 마지막 반격 정답(`counter`), 배우기 보기 3개와 해설. **코드로 적어** 빌드 때 오타를 잡는다. |
 | `ScenarioDeck` | 첫 8개 상황. |
 | `RoundPlanner` | 연습 라운드의 다음 상황 선택. 약한 상황을 더 자주(성공률이 낮을수록 가중치↑). 시드를 넣으면 같은 순서(시험용). |
 | `InputEvent` | "어떤 키를 언제"(`Action`, 시각 ms, 출처: 키/카메라). 엄지 키와 3단계 카메라 인식이 같은 형태로 넘긴다 → **판정기는 입력 출처를 모른다.** |
 | `ResponseJudge` | 상황 하나의 시간표와 입력들을 비교해 판정·반응 시간·점수를 낸다. 순수 Kotlin(시계는 밖에서 넣어 줌). |
-| `SparringRecordStore` | 결과를 휴대폰 안에만 저장(최근 30회). 서버 전송 없음. |
+| `RecordCodec`·`SparringStore` | 결과를 휴대폰 안에만 저장(최근 30회, SharedPreferences). 소리·진동 설정, 첫 실행 안내 확인도 함께. 서버 전송 없음. |
 | `SparringViewModel` | 게임 시계와 진행 순서(대기 → 예비 동작 → 타격 → 판정 → 다음). 앱이 뒤로 가면 멈춤. |
 | `TapPad` | 왼손 5방향 패드 + 오른손 4버튼. 배치는 데이터(2단계에서 킥 키 추가). |
-| `ImpactEffects`·`SparringSounds` | 흔들림·붉은 번짐·불꽃·멈칫, 효과음(`SoundPool`), 진동(기본 진동 기능). |
+| `Feedback`·`SparringSounds`·`SparringHaptics` | 판정 → 효과 규칙(흔들림·붉은 번짐·불꽃·멈칫·글자), 효과음(`SoundPool`), 진동(기본 진동 기능). |
 
 ### 좌표 파일 형식
 
@@ -108,21 +109,22 @@ scripts/sparring-motion/   preview.html(좌표 파일 미리보기), make_sounds
   "id": "jab",
   "joints": ["head","neck","lSh","rSh","lEl","rEl","lGl","rGl","lHip","rHip","lKn","rKn","lAn","rAn"],
   "keys": [ { "t": 0, "pose": [[0.03,1.60,0.04], "...14개"] }, { "t": 300, "pose": ["..."] } ],
-  "marks": { "tellStart": 0, "impact": 520, "end": 850 }
+  "marks": { "hits": [ { "tell": 0, "impact": 520, "hand": "l" } ], "end": 850 }
 }
 ```
 
 - 단위 미터, 원점은 골반 가운데, y 위, x 화면 오른쪽(상대의 왼쪽), z 나를 향하는 쪽. 상대는 정파.
-- `l*`/`r*` 은 **상대 기준** 왼쪽·오른쪽(잽 손 = `lGl`).
+- `l*`/`r*` 은 **상대 기준** 왼쪽·오른쪽(잽 손 = `lGl`). `hand` 도 상대 기준 `l`/`r`.
+- 빈틈 동작은 `"open": 250`(가드가 내려가기 시작하는 시각). 속임 동작의 `impact` 는 "나왔다면 닿았을 시각"으로, 판정 시간의 끝을 정한다.
 
 ## 4. 판정과 점수 (보통 속도 기준 첫 값 — 실기기에서 조정)
 
-- 상대 공격 하나: 대기 0.6~1.5초(무작위) → 예비 동작 0.30초 → 타격 순간까지 0.22초 → 복귀. 느리게 = 모두 2배, 빠르게 = 예비 동작 0.20초.
-- **방어**: 판정 시간 = 예비 동작 시작 ~ 타격 순간 + 0.06초. 그 안의 **처음 방어 키 하나만** 센다. 맞는 방향 → 피함, 틀린 방향 → 틀렸어요(맞음). 예비 동작 시작 **전 0.25초 안**에 방어 키를 누름 → 빨라요(넘겨짚기, 맞음). 안 누름 → 늦었어요(맞음). 반응 시간 = 누른 시각 − 예비 동작 시작.
+- 상대 공격 하나: 대기 0.6~1.5초(무작위) → 예비 동작 0.30초 → 타격 순간까지 0.22초 → 복귀. 느리게 = 모든 시간 2배, 빠르게 = 모든 시간 0.7배(예비 동작 약 0.21초).
+- **방어**: 판정 시간 = 예비 동작 시작 ~ 타격 순간 + 0.06초. 그 안의 **처음 키 하나만** 센다. 맞는 방향 → 피함, 틀린 방향이나 공격 키 → 틀렸어요(맞음). 예비 동작 시작 **전 0.25초 안**에 방어 키를 누름 → 빨라요(넘겨짚기, 맞음). 안 누름 → 늦었어요(맞음). 반응 시간 = 누른 시각 − 예비 동작 시작.
 - **반격**: 피한 뒤 타격 순간부터 0.9초 안에 정답 공격 키를 순서대로, 키 사이 0.45초 이내. 순서가 틀리거나 다른 키가 끼면 반격 실패(막힘, 맞지는 않음).
 - 판정 단계: **퍼펙트**(반격까지 + 반응 0.35초 이하) / **좋아요**(반격까지) / **피함**(방어만).
 - **빈틈**: 가드가 내려가는 순간부터 0.7초 안에 정답 공격 키. 방어 키를 누르면 기회를 놓침.
-- **속임 동작**: 판정 시간 동안 아무것도 안 누르면 "잘 참았어요". 방어 키를 누르면 "움찔했어요"(연속 끊김, 맞지는 않음).
+- **속임 동작**: 판정 시간 동안 아무것도 안 누르면 "잘 참았어요". 아무 키나 누르면 "움찔했어요"(연속 끊김, 맞지는 않음).
 - **마구 누르기**: 처음 방어 키만 세고 넘겨짚기는 맞음 처리. 그 밖에 어느 판정 시간에도 들지 않는 키는 헛손질(−10점).
 - **여러 박자 상황**(#2, #8): 박자마다 위 방어 판정을 따로 하고, 반격 판정은 마지막 박자 뒤에 한 번. 한 박자라도 맞으면 그 상황의 반격은 없다.
 - **점수**: 피함 +30, 반격 한 대마다 +20, 퍼펙트 1.5배, 연속 5회마다 +50, 맞음 0점·연속 끊김.
@@ -142,7 +144,7 @@ scripts/sparring-motion/   preview.html(좌표 파일 미리보기), make_sounds
 | 라운드 시작·끝 | — | 공 소리 "땡" | 끝날 때 길게 |
 
 - 겁을 주지 않고 **알려 주는 수준**: 피·깨지는 유리·비명 같은 표현은 쓰지 않는다. 게임 오버 없음.
-- 효과음은 이 PC에서 **직접 합성**(`scripts/sparring-motion/make_sounds.py` → ogg) — 저작권 걱정 없음, 나중에 녹음으로 바꾸기 쉬움. 재생은 미디어 음량을 따른다.
+- 효과음은 이 PC에서 **직접 합성**(`scripts/sparring-motion/make_sounds.py` → wav) — 저작권 걱정 없음, 나중에 녹음으로 바꾸기 쉬움. 재생은 미디어 음량을 따른다.
 - 시작 화면에서 소리·진동 끄기. 휴대폰 "애니메이션 줄이기"가 켜져 있으면 흔들림·번쩍임 없이 글자로만.
 
 ## 6. 예외 상황
@@ -164,9 +166,9 @@ scripts/sparring-motion/   preview.html(좌표 파일 미리보기), make_sounds
 - **자동 시험(순수 코드)**
   - `ResponseJudge`: 예비 동작 직전·직후, 타격 순간 + 0.06초 경계, 반격 0.9초·0.45초 경계, 첫 방어 키만 세기, 틀린 방향, 넘겨짚기, 속임 동작, 빈틈, 헛손질, 퍼펙트 경계, 속도별 시간 배수.
   - `RoundPlanner`: 같은 시드 → 같은 순서, 약한 상황 비중이 실제로 높음.
-  - `PoseBlend`: 키 자세 위·사이 보간, 범위 밖 시각.
+  - `MotionClip.poseAt`: 키 자세 위·사이 보간, 범위 밖 시각.
   - `ScenarioDeck` 검사: 모든 상황의 좌표 파일 존재, 타격 순간이 동작 길이 안, 배우기 보기 3개 중 정답 정확히 1개, 정답 키가 키 목록 안.
-  - `SparringRecordStore`: 최근 30회 유지, 깨진 기록 무시.
+  - `RecordCodec`: 최근 30회 유지, 깨진 기록 무시.
 - **직접 확인**: 에뮬레이터와 실기기(Galaxy A34)에서 플레이 — 판정 시간, 효과 타이밍, 진동 세기, 소리 크기 조정.
 - **콘텐츠**: 상황 8개 정답·더킹 방향 코치님 감수 → 감수 뒤 테스터 공개.
 - **효과 확인**: 서버로 보내지 않으므로, 테스터에게 결과 화면(두려움 점수 전·후) 캡처나 짧은 설문으로 받는다.
