@@ -1,0 +1,62 @@
+package com.unboundapex.octalink.data.sparring.play
+
+import com.unboundapex.octalink.data.sparring.judge.JudgeEvent
+import com.unboundapex.octalink.data.sparring.judge.Verdict
+import com.unboundapex.octalink.data.sparring.motion.TestClips
+import com.unboundapex.octalink.data.sparring.script.Action
+import com.unboundapex.octalink.data.sparring.script.ScenarioDeck
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class PracticeEngineTest {
+    private val lib = TestClips.realLibrary()
+    private val jab = ScenarioDeck.all.first { it.id == "jab_slip_cross" }
+    private fun engine(round: Long = 60_000) =
+        PracticeEngine(listOf(jab), lib, Speed.NORMAL, round, Random(5)).also { it.start(0) }
+
+    @Test fun perfectRun_thenNextScenarioAfterClipEnds() {
+        val e = engine()
+        val tell = e.clipStartMs
+        assertEquals("guard", e.frame(tell - 1).clipId)
+        assertEquals("jab", e.frame(tell + 100).clipId)
+        e.press(Action.SLIP_RIGHT, tell + 150)
+        val done = e.press(Action.CROSS, tell + 600).filterIsInstance<EngineEvent.ScenarioDone>().single()
+        assertEquals(Verdict.PERFECT, done.result.verdict)
+        assertEquals("hit_react", e.frame(tell + 650).clipId)
+        val first = e.clipStartMs
+        e.tick(tell + 849)            // 동작(850ms)이 아직 안 끝났다
+        assertEquals(first, e.clipStartMs)
+        e.tick(tell + 1100)           // 끝난 순간(600) + 400ms 도 지났다 → 다음 상황
+        assertTrue(e.clipStartMs > first)
+    }
+
+    @Test fun noInput_countsHurt() {
+        val e = engine()
+        val ev = e.tick(e.clipStartMs + 600)   // 타격 520 + 60 지남
+        assertTrue(ev.contains(EngineEvent.Judge(JudgeEvent.Hurt(0, Verdict.HURT_LATE))))
+        assertEquals(1, e.tally.hurt)
+    }
+
+    @Test fun roundOver_onlyAfterCurrentScenarioFinishes() {
+        val e = engine(round = 1_000)
+        val tell = e.clipStartMs
+        val all = e.tick(tell + 2000) + e.tick(tell + 2500)
+        assertEquals(1, all.count { it == EngineEvent.RoundOver })
+        assertTrue(e.over)
+        assertEquals(emptyList<EngineEvent>(), e.press(Action.GUARD, tell + 2600))
+    }
+
+    @Test fun assistGlowFadesOutAfterThreeSuccesses() {
+        val e = engine()
+        repeat(3) {
+            val tell = e.clipStartMs
+            assertTrue(e.frame(tell + 200).glow > 0f)
+            e.press(Action.SLIP_RIGHT, tell + 150)
+            e.press(Action.CROSS, tell + 600)
+            e.tick(tell + 1100)
+        }
+        assertEquals(0f, e.frame(e.clipStartMs + 200).glow)
+    }
+}
