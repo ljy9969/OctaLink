@@ -154,6 +154,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     testImplementation("junit:junit:4.13.2")
+    // 로컬 단위 시험에서 안드로이드 org.json 은 빈 껍데기라 실제 구현을 넣는다(앱에는 안 들어감).
+    testImplementation("org.json:json:20240303")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
