@@ -263,7 +263,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private fun handleJudge(events: List<JudgeEvent>, now: Long, scenario: Scenario?) {
         for (e in events) {
             if (e is JudgeEvent.Dodged || e is JudgeEvent.CounterLanded) cueDone++
-            val base = FeedbackMap.of(e) ?: continue
+            // 반격이 없는 상황(어퍼 → 가드 등)의 퍼펙트는 때린 효과 없이
+            val base = FeedbackMap.of(e, noCounter = scenario?.counter?.isEmpty() == true) ?: continue
             val f = if (e is JudgeEvent.Hurt && scenario != null) {
                 base.copy(sub = "${base.sub} · 정답 ${scenario.answerChips.joinToString(" › ")}")
             } else {
@@ -333,14 +334,14 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
                 cueDone = 0
             }
             val assist = p.showAssist()
-            val answer = s?.let { it.defenses + it.counter }.orEmpty()
             return PlayUi(
                 pose, fr.glow, fr.glowHand, effects.toList(), now,
                 topLeft = "연습 · ${clock(p.remainingMs(now))}",
                 topRight = "연속 ${p.tally.streak} · ${p.tally.score}점",
                 cue = if (assist) s?.answerChips.orEmpty() else emptyList(),
                 cueDone = cueDone,
-                glowKey = if (assist) answer.getOrNull(cueDone) else null,
+                // 키 빛남은 그 키가 지금 열렸을 때만(대기·다음 주먹 예비 동작 전·판정 뒤에는 꺼짐) — 빛만 보고 눌러도 '빨라요'가 되지 않게
+                glowKey = if (assist) p.openKey(now) else null,
                 banner = banner,
                 learnStage = null, situation = null, choices = emptyList(), chosen = null,
                 isLastScenario = false, paused = paused,

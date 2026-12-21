@@ -36,8 +36,29 @@ class FeedbackTest {
         assertEquals("+75점 · 반응 0.29초", f.sub)   // 점수가 판정 글자 밑에 떠오른다
     }
 
+    @Test fun perfectWithoutCounter_isNotAHit() {
+        // 어퍼 → 가드처럼 반격이 없는 상황 — 때린 효과(불꽃·'팍'·멈칫) 없이 글자와 퍼펙트 진동만
+        val f = FeedbackMap.of(JudgeEvent.Finished(ScenarioResult("s", Verdict.PERFECT, 290, 45, 0)), noCounter = true)!!
+        assertEquals(Sfx.WHOOSH, f.sfx)
+        assertEquals(Haptic.PERFECT, f.haptic)
+        assertNull(f.visual)
+        assertEquals("퍼펙트", f.text)
+        assertEquals("+45점 · 반응 0.29초", f.sub)
+    }
+
+    @Test fun wastedShowsPenalty() {
+        // 설계 4장 "헛손질 −10점"을 알린다(전에는 아무 표시 없이 null 이었다)
+        assertEquals(Feedback(sfx = Sfx.TICK, text = "헛손질", sub = "−10점", tone = Tone.BAD), FeedbackMap.of(JudgeEvent.Wasted))
+    }
+
+    @Test fun missedCounterAndPartial_haveText() {
+        val dodged = FeedbackMap.of(JudgeEvent.Finished(ScenarioResult("s", Verdict.DODGED, 300, 30, 0)))
+        assertEquals(Feedback(text = "반격을 놓쳤어요", tone = Tone.NEUTRAL), dodged)
+        val partial = FeedbackMap.of(JudgeEvent.Finished(ScenarioResult("o", Verdict.PARTIAL, 120, 20, 0)))
+        assertEquals(Feedback(text = "조금 아까워요", sub = "+20점 · 반응 0.12초", tone = Tone.NEUTRAL), partial)
+    }
+
     @Test fun quietEvents() {
-        assertNull(FeedbackMap.of(JudgeEvent.Wasted))
         assertNull(FeedbackMap.of(JudgeEvent.Finished(ScenarioResult("s", Verdict.HURT_LATE, null, 0, 0))))
         assertNull(FeedbackMap.of(JudgeEvent.Flinched)!!.haptic)
         assertEquals("잘 참았어요", FeedbackMap.of(JudgeEvent.Resisted)!!.text)

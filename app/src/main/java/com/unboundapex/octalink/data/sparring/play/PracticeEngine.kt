@@ -12,6 +12,7 @@ import com.unboundapex.octalink.data.sparring.motion.telegraph
 import com.unboundapex.octalink.data.sparring.script.Action
 import com.unboundapex.octalink.data.sparring.script.RoundPlanner
 import com.unboundapex.octalink.data.sparring.script.Scenario
+import com.unboundapex.octalink.data.sparring.script.ScenarioKind
 import kotlin.random.Random
 
 /** 상대 속도 — 모든 시간(동작·판정)에 곱하는 배수. */
@@ -45,6 +46,7 @@ class PracticeEngine(
     private var clip: MotionClip? = null
     private var scenarioStart = 0L
     private var judge: ResponseJudge? = null
+    private var plan: JudgePlan? = null
     private var nextAt = Long.MAX_VALUE
     private var reaction: Pair<MotionClip, Long>? = null
 
@@ -76,7 +78,9 @@ class PracticeEngine(
         scenarioStart = now
         val idle = ((600 + random.nextInt(901)) * speed.scale).toLong()
         clipStartMs = now + idle
-        judge = ResponseJudge(JudgePlan.of(s, c, idle, speed.scale))
+        val p = JudgePlan.of(s, c, idle, speed.scale)
+        plan = p
+        judge = ResponseJudge(p)
         nextAt = Long.MAX_VALUE
     }
 
@@ -119,6 +123,25 @@ class PracticeEngine(
             }
         }
         return out
+    }
+
+    /**
+     * 지금 열린 정답 키(보조 표시 빛남용) — 누르면 맞는 때에만 돌려준다. 대기 중·다음 주먹 예비 동작 전·속임·판정 뒤는 null.
+     * 방어 i번째 키는 i번째 주먹 예비 동작부터 그 주먹 판정까지, 반격 키는 반격 차례에 순서대로, 빈틈은 가드가 내려간 뒤.
+     */
+    fun openKey(nowMs: Long): Action? {
+        if (over) return null
+        val s = scenario ?: return null
+        val p = plan ?: return null
+        val j = judge ?: return null
+        j.counterIndex?.let { return s.counter.getOrNull(it) }
+        val i = j.defenseIndex ?: return null
+        val t = nowMs - scenarioStart
+        return when (s.kind) {
+            ScenarioKind.ATTACK -> if (t >= p.hits[i].tellMs) s.defenses.getOrNull(i) else null
+            ScenarioKind.OPENING -> if (t >= p.openMs!!) s.counter.firstOrNull() else null
+            ScenarioKind.FEINT -> null
+        }
     }
 
     fun frame(nowMs: Long): OpponentFrame {

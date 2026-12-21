@@ -1,6 +1,7 @@
 package com.unboundapex.octalink.ui.screens.sparring
 
 import com.unboundapex.octalink.data.sparring.judge.JudgeEvent
+import com.unboundapex.octalink.data.sparring.judge.Points
 import com.unboundapex.octalink.data.sparring.judge.ScenarioResult
 import com.unboundapex.octalink.data.sparring.judge.Verdict
 import com.unboundapex.octalink.data.sparring.script.Action
@@ -30,7 +31,8 @@ data class ActiveEffect(val visual: Visual, val startMs: Long) {
 
 /** 판정 → 소리·진동·그래픽·글자(설계 문서 5장 표). null = 아무것도 안 함. */
 object FeedbackMap {
-    fun of(e: JudgeEvent): Feedback? = when (e) {
+    /** @param noCounter 그 상황에 반격이 없는지(어퍼 → 가드 등) — 퍼펙트여도 때린 효과를 내지 않는다. */
+    fun of(e: JudgeEvent, noCounter: Boolean = false): Feedback? = when (e) {
         is JudgeEvent.Dodged -> Feedback(Sfx.WHOOSH, 1f, Haptic.DODGE, Visual.PASS, "피함", if (e.reactionMs > 0) "반응 ${seconds(e.reactionMs)}" else null, Tone.GOOD)
         is JudgeEvent.Hurt -> Feedback(Sfx.HURT, 1f, Haptic.HURT, Visual.HURT, "맞았어요", e.reason.label, Tone.BAD)
         is JudgeEvent.CounterLanded -> Feedback(Sfx.HIT, pitch(e.action), Haptic.HIT, Visual.SPARK)
@@ -38,10 +40,17 @@ object FeedbackMap {
         JudgeEvent.Flinched -> Feedback(Sfx.TICK, 1f, null, null, Verdict.FLINCHED.label, null, Tone.BAD)
         JudgeEvent.Resisted -> Feedback(text = Verdict.RESISTED.label, tone = Tone.GOOD)
         JudgeEvent.Missed -> Feedback(text = Verdict.MISSED.label, tone = Tone.NEUTRAL)
-        JudgeEvent.Wasted -> null
+        // Points.WASTED(-10)를 빼기 기호(−)로 보여 준다
+        JudgeEvent.Wasted -> Feedback(sfx = Sfx.TICK, text = "헛손질", sub = "−${-Points.WASTED}점", tone = Tone.BAD)
         is JudgeEvent.Finished -> when (e.result.verdict) {
-            Verdict.PERFECT -> Feedback(Sfx.HIT, 0.85f, Haptic.PERFECT, Visual.SPARK_BIG, "퍼펙트", resultSub(e.result), Tone.GOOD)
+            Verdict.PERFECT -> if (noCounter) {
+                Feedback(sfx = Sfx.WHOOSH, haptic = Haptic.PERFECT, text = "퍼펙트", sub = resultSub(e.result), tone = Tone.GOOD)
+            } else {
+                Feedback(Sfx.HIT, 0.85f, Haptic.PERFECT, Visual.SPARK_BIG, "퍼펙트", resultSub(e.result), Tone.GOOD)
+            }
             Verdict.GOOD -> Feedback(text = "좋아요", sub = resultSub(e.result), tone = Tone.GOOD)
+            Verdict.DODGED -> Feedback(text = "반격을 놓쳤어요", tone = Tone.NEUTRAL)
+            Verdict.PARTIAL -> Feedback(text = Verdict.PARTIAL.label, sub = resultSub(e.result), tone = Tone.NEUTRAL)
             else -> null
         }
     }

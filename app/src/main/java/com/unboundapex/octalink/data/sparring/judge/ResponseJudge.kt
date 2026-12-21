@@ -33,6 +33,12 @@ class ResponseJudge(private val plan: JudgePlan) {
     /** [JudgeEvent.Finished] 를 이미 보냈는지. */
     val finished: Boolean get() = finishedSent
 
+    /** 첫 단계(방어·빈틈 기다림·속임 참기) 차례면 지금 상대 주먹 번호(빈틈·속임은 0), 아니면 null. */
+    val defenseIndex: Int? get() = if (phase == Phase.DEFENSE) hitIdx else null
+
+    /** 반격 차례면 다음에 넣을 반격 키 번호, 아니면 null. 판정이 끝났으면 둘 다 null. */
+    val counterIndex: Int? get() = if (phase == Phase.COUNTER) counterIdx else null
+
     fun press(e: InputEvent): List<JudgeEvent> {
         val out = mutableListOf<JudgeEvent>()
         advance(e.atMs, out)
