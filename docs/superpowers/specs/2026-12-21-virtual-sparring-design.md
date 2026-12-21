@@ -1,7 +1,7 @@
 # 가상 스파링 설계
 
 - 날짜: 2026-12-21
-- 상태: 설계 확정 → 구현 계획 작성(`docs/superpowers/plans/2026-12-21-virtual-sparring-stage1.md`)
+- 상태: 1단계 구현·에뮬레이터 확인 완료(2026-12-21) → 실제 폰 손 확인(소리·판정 시간) → 코치님 상황 감수 → 비공개 테스트 배포
 - 앱: Android Kotlin/Compose (`app/src/main/java/com/unboundapex/octalink/`)
 - 화면 초안: `scripts/sparring-motion/mockup.html` (브라우저로 열기 — ①~⑦ 장면)
 
