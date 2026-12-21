@@ -21,5 +21,10 @@
             android:name="com.unboundapex.octalink.data.shadowcoach.ShadowScreenRecordService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- 가상 스파링 시험용 입구 — 로그인 없이 에뮬레이터에서 adb 로 바로 연다. debug 빌드에만 들어간다. -->
+        <activity
+            android:name="com.unboundapex.octalink.ui.screens.sparring.SparringDebugActivity"
+            android:exported="true" />
     </application>
 </manifest>
