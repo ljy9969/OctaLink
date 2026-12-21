@@ -42,6 +42,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.unboundapex.octalink.BuildConfig
 import com.unboundapex.octalink.data.schema.MembershipStatus
 import com.unboundapex.octalink.data.schema.isStaff
 import com.unboundapex.octalink.data.session.SessionState
@@ -261,6 +262,8 @@ fun PosseApp() {
                     onOpenShadowCoach = { navController.navigate(Route.ShadowCoach.path) },
                     onOpenVirtualSparring = { navController.navigate(Route.VirtualSparring.path) },
                     onOpenExchange = { navController.navigate(Route.Exchange.path) },
+                    // 가상 스파링 상황 정답은 코치 감수 전 초안 — 감수 전에는 운영진·debug 빌드에만 카드 노출
+                    showVirtualSparring = BuildConfig.SPARRING_OPEN || BuildConfig.DEBUG || session.role.isStaff,
                 )
             }
             composable(Route.MyAttendance.path) {

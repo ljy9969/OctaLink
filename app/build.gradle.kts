@@ -50,6 +50,8 @@ android {
         // 회원에게 노출하지 않음. 정식 출시 시점에 실제 ad unit ID 로 swap 후 true 로 토글.
         buildConfigField("boolean", "SHOW_ADS", "false")
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+        // 가상 스파링: 코치 감수 끝나면 true — 그 전에는 운영진·debug 만 보임
+        buildConfigField("boolean", "SPARRING_OPEN", "false")
     }
 
     signingConfigs {

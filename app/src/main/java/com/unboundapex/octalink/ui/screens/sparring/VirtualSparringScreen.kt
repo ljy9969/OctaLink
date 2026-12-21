@@ -44,6 +44,12 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
                 hide(WindowInsetsCompat.Type.systemBars())
             }
             view.keepScreenOn = true
+        } else if (activity != null && vm.originalOrientation == null &&
+            activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        ) {
+            // 플레이 중 프로세스가 죽었다 살아나면 원래 방향(메모리)은 사라지고 가로 고정 요청만 남는다 — 풀어 준다
+            // (MainActivity 는 방향을 지정하지 않는다)
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
         onDispose {
             if (activity != null && !activity.isChangingConfigurations) {

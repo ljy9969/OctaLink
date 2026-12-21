@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+(API 31~) 백업 규칙.
+    가상 스파링 기록·두려움 점수·설정(SharedPreferences "sparring")은 화면에서 "점수는 휴대폰 안에만 저장돼요"라고
+    알리므로 구글 클라우드 백업에서 뺀다. 기기 간 직접 옮기기(device-transfer)는 그대로 둔다.
+    include 는 쓰지 않는다(쓰면 나머지 데이터가 백업에서 빠진다).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="sparring.xml" />
+    </cloud-backup>
+</data-extraction-rules>

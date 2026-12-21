@@ -30,14 +30,19 @@
     <!-- 가상 스파링 타격 효과 진동 -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- 백업 규칙: 가상 스파링 기록(sparring.xml)은 구글 클라우드 백업에서 뺀다.
+         fullBackupContent 는 API 26~30, dataExtractionRules 는 API 31 이상에서 쓰인다(tools:targetApi). -->
     <application
         android:name=".OctaLinkApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.OctaLink">
+        android:theme="@style/Theme.OctaLink"
+        tools:targetApi="31">
 
         <!-- AdMob 앱 ID (OctaLink 운영 계정, admob.google.com 발급).
              베타 단계엔 BuildConfig.BANNER_AD_UNIT_ID 는 여전히 테스트 ID 사용 —
