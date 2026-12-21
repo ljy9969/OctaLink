@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -63,7 +64,7 @@ internal fun SparringSetup(vm: SparringViewModel, onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SectionLabel("모드")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ModeCard("배우기", "상황마다 멈추고\n셋 중 골라요", s.mode == SparringMode.LEARN, Modifier.weight(1f)) {
                 vm.updateSettings(s.copy(mode = SparringMode.LEARN))
             }
@@ -120,6 +121,7 @@ internal fun FearPicker(value: Int?, onChange: (Int?) -> Unit) {
                 onValueChange = { skip -> onChange(if (skip) null else 5) },
             ),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Checkbox(checked = value == null, onCheckedChange = null)
             Text("건너뛰기 · 점수는 휴대폰 안에만 저장돼요", style = MaterialTheme.typography.bodyMedium)

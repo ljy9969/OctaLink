@@ -14,6 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,7 +63,7 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
     }
 
     // 화면 꺼짐 방지는 플레이 중이고 멈추지 않았을 때만(멈춘 채 두면 평소처럼 꺼진다).
-    val keepOn = playing && vm.play?.paused != true
+    val keepOn by remember { derivedStateOf { vm.step == SparringStep.PLAY && vm.play?.paused != true } }
     DisposableEffect(keepOn) {
         view.keepScreenOn = keepOn
         onDispose { view.keepScreenOn = false }

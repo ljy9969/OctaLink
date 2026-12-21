@@ -236,9 +236,12 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun handlePractice(events: List<EngineEvent>, now: Long) {
         val e = practice ?: return
-        for (ev in events) {
-            when (ev) {
-                is EngineEvent.Judge -> handleJudge(listOf(ev.event), now, e.scenario)
+        // 연속된 판정 이벤트는 한 묶음으로 넘겨야 앞 글자("막혔어요")가 뒤 끝 글자에 덮이지 않는다
+        for (part in splitEngineEvents(events)) {
+            when (part) {
+                is EnginePart.Judges -> handleJudge(part.events, now, e.scenario)
+                is EnginePart.Other -> when (val ev = part.event) {
+                is EngineEvent.Judge -> Unit
                 is EngineEvent.ScenarioDone -> if (ev.streakBonus > 0) {
                     val cur = banner
                     val bonus = "연속 ${e.tally.streak}번 +${ev.streakBonus}점"
@@ -253,6 +256,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
                     roundEndCue()
                     finishRound(e.tally.summary())
                     return
+                }
                 }
             }
         }
@@ -373,4 +377,26 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
             return "%d:%02d".format(s / 60, s % 60)
         }
     }
+}
+
+/** 엔진 이벤트 목록을 나눈 조각 — 연속된 판정 이벤트 묶음, 또는 그 밖의 이벤트 하나. */
+internal sealed interface EnginePart {
+    data class Judges(val events: List<JudgeEvent>) : EnginePart
+    data class Other(val event: EngineEvent) : EnginePart
+}
+
+/** 순서를 지키며, 연속된 [EngineEvent.Judge] 를 한 묶음으로 모은다. */
+internal fun splitEngineEvents(events: List<EngineEvent>): List<EnginePart> {
+    val out = mutableListOf<EnginePart>()
+    var run = mutableListOf<JudgeEvent>()
+    for (ev in events) {
+        if (ev is EngineEvent.Judge) {
+            run.add(ev.event)
+        } else {
+            if (run.isNotEmpty()) { out.add(EnginePart.Judges(run)); run = mutableListOf() }
+            out.add(EnginePart.Other(ev))
+        }
+    }
+    if (run.isNotEmpty()) out.add(EnginePart.Judges(run))
+    return out
 }

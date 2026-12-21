@@ -1,10 +1,13 @@
 package com.unboundapex.octalink.data.sparring.play
 
 import com.unboundapex.octalink.data.sparring.judge.JudgeEvent
+import com.unboundapex.octalink.data.sparring.judge.ScenarioResult
 import com.unboundapex.octalink.data.sparring.judge.Verdict
 import com.unboundapex.octalink.data.sparring.motion.TestClips
 import com.unboundapex.octalink.data.sparring.script.Action
 import com.unboundapex.octalink.data.sparring.script.ScenarioDeck
+import com.unboundapex.octalink.ui.screens.sparring.EnginePart
+import com.unboundapex.octalink.ui.screens.sparring.splitEngineEvents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -113,5 +116,26 @@ class PracticeEngineTest {
         val e = only("jab_feint_hold")
         val c = e.clipStartMs
         for (t in listOf(0L, c, c + 200, c + 519)) assertNull(e.openKey(t))
+    }
+
+    // 느리게(배수 2.0): 둘째 주먹 예비 동작(600ms)은 600 × 2 = 1200ms 에 열린다.
+    @Test fun openKey_slowSpeed_opensAtScaledTell() {
+        val e = PracticeEngine(ScenarioDeck.all.filter { it.id == "onetwo_slip_slip_hook" }, lib, Speed.SLOW, 60_000, Random(5))
+            .also { it.start(0) }
+        val c = e.clipStartMs
+        assertEquals(Action.SLIP_RIGHT, e.openKey(c))
+        e.press(Action.SLIP_RIGHT, c + 300)
+        assertNull(e.openKey(c + 1199))
+        assertEquals(Action.SLIP_LEFT, e.openKey(c + 1200))
+    }
+
+    // 반격 키를 틀리면 CounterBlocked 와 Finished 가 한 번에 오므로 한 묶음으로 나뉘어야 한다.
+    @Test fun splitEngineEvents_groupsConsecutiveJudgesThenKeepsOrder() {
+        val blocked = JudgeEvent.CounterBlocked
+        val result = ScenarioResult(jab.id, Verdict.DODGED, null, 0, 0)
+        val fin = JudgeEvent.Finished(result)
+        val done = EngineEvent.ScenarioDone(result, 0)
+        val parts = splitEngineEvents(listOf(EngineEvent.Judge(blocked), EngineEvent.Judge(fin), done, EngineEvent.RoundOver))
+        assertEquals(listOf(EnginePart.Judges(listOf(blocked, fin)), EnginePart.Other(done), EnginePart.Other(EngineEvent.RoundOver)), parts)
     }
 }
