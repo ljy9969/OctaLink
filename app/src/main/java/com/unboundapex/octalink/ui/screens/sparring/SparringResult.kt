@@ -34,8 +34,8 @@ import java.util.Locale
 internal fun FearAfter(vm: SparringViewModel) {
     var v by remember { mutableStateOf(vm.settings.fearBefore) }
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("수고했어요!", style = MaterialTheme.typography.headlineMedium)
         Text("끝난 지금, 스파링이 얼마나 두려운가요?", style = MaterialTheme.typography.titleMedium)

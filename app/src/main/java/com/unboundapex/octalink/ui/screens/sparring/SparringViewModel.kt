@@ -97,6 +97,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var roundDeck: List<Scenario> = deck
     private var pausedTotal = 0L
     private var pausedAt: Long? = null
+    /** 시작 직후 가로 전환을 기다리는 동안의 시작 시각(null = 기다리지 않음). 이 동안 게임 시계는 멈춘다. */
+    private var waitingSince: Long? = null
     private val effects = mutableListOf<ActiveEffect>()
     private var banner: Feedback? = null
     private var bannerUntil = 0L
@@ -107,7 +109,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     /** 이번 라운드 기록이 이미 저장됐는지(두려움 점수는 저장된 기록을 고친다). */
     private var recordSaved = false
 
-    private fun gameNow(real: Long) = real - pausedTotal - (pausedAt?.let { real - it } ?: 0L)
+    private fun gameNow(real: Long) =
+        real - pausedTotal - (pausedAt?.let { real - it } ?: 0L) - (waitingSince?.let { real - it } ?: 0L)
 
     fun updateSettings(s: SparringSettings) {
         settings = s
@@ -125,6 +128,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         roundDeck = only ?: deck
         pausedTotal = 0
         pausedAt = null
+        waitingSince = real
         effects.clear()
         banner = null
         freezeUntil = 0
@@ -145,16 +149,23 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
             learn = null
             practice = PracticeEngine(roundDeck, library, settings.speed, settings.roundMs, random).also { it.start(now) }
         }
-        if (settings.sound) sounds.play(Sfx.BELL)
         step = SparringStep.PLAY
         onFrame(real)
+    }
+
+    /** 화면이 가로가 된 뒤(또는 기다리다 못 바꾸면) 게임 시계를 흘리기 시작한다. 기다리는 중이 아니면 아무것도 안 한다. */
+    fun beginClock(real: Long = SystemClock.uptimeMillis()) {
+        val w = waitingSince ?: return
+        pausedTotal += real - w
+        waitingSince = null
+        if (settings.sound) sounds.play(Sfx.BELL)
     }
 
     /** 매 화면 프레임마다 부른다. */
     fun onFrame(real: Long = SystemClock.uptimeMillis()) {
         if (step != SparringStep.PLAY) return
         val now = gameNow(real)
-        if (pausedAt == null) {
+        if (pausedAt == null && waitingSince == null) {
             practice?.let { e -> handlePractice(e.tick(now), now) }
             learn?.let { e -> handleJudge(e.tick(now), now, e.scenario) }
         }
@@ -164,18 +175,18 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     fun press(action: Action, real: Long = SystemClock.uptimeMillis()) {
         val e = practice ?: return
-        if (pausedAt != null || step != SparringStep.PLAY) return
+        if (pausedAt != null || waitingSince != null || step != SparringStep.PLAY) return
         val now = gameNow(real)
         handlePractice(e.press(action, now), now)
     }
 
     fun choose(i: Int, real: Long = SystemClock.uptimeMillis()) {
-        if (pausedAt != null) return
+        if (pausedAt != null || waitingSince != null) return
         learn?.choose(i, gameNow(real))
     }
 
     fun nextLearn(real: Long = SystemClock.uptimeMillis()) {
-        if (pausedAt != null) return
+        if (pausedAt != null || waitingSince != null) return
         val e = learn ?: return
         e.next(gameNow(real))
         if (e.stage == LearnStage.DONE) {
@@ -185,7 +196,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pause(real: Long = SystemClock.uptimeMillis()) {
-        if (step == SparringStep.PLAY && pausedAt == null) pausedAt = real
+        if (step == SparringStep.PLAY && pausedAt == null && waitingSince == null) pausedAt = real
     }
 
     fun resume(real: Long = SystemClock.uptimeMillis()) {
@@ -197,6 +208,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         practice = null
         learn = null
         pausedAt = null
+        waitingSince = null
         step = SparringStep.SETUP
     }
 

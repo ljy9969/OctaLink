@@ -59,10 +59,10 @@ internal fun SparringSetup(vm: SparringViewModel, onBack: () -> Unit) {
         )
         SectionLabel("모드")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ModeCard("배우기", "상황마다 멈추고 셋 중 골라요", s.mode == SparringMode.LEARN, Modifier.weight(1f)) {
+            ModeCard("배우기", "상황마다 멈추고\n셋 중 골라요", s.mode == SparringMode.LEARN, Modifier.weight(1f)) {
                 vm.updateSettings(s.copy(mode = SparringMode.LEARN))
             }
-            ModeCard("연습", "실시간으로 키를 눌러 반응해요", s.mode == SparringMode.PRACTICE, Modifier.weight(1f)) {
+            ModeCard("연습", "실시간으로 키를\n눌러 반응해요", s.mode == SparringMode.PRACTICE, Modifier.weight(1f)) {
                 vm.updateSettings(s.copy(mode = SparringMode.PRACTICE))
             }
         }

@@ -9,13 +9,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +28,9 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
+import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,16 +48,25 @@ internal fun SparringPlay(vm: SparringViewModel) {
     LaunchedEffect(Unit) {
         while (true) withFrameMillis { vm.onFrame() }
     }
+    // 가로가 되면 바로, 가로로 못 바꾸는 환경에서도 1.5초 뒤에는 게임 시계를 시작한다
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(landscape) {
+        if (!landscape) delay(1500)
+        vm.beginClock()
+    }
     val ui = vm.play ?: return
     Box(Modifier.fillMaxSize().background(SpInk)) {
         OpponentCanvas(ui.pose, ui.glow, ui.glowHand, ui.effects, ui.nowMs, Modifier.fillMaxSize())
-        Row(Modifier.align(Alignment.TopStart).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HudChip(ui.topLeft)
-            HudChip("Ⅱ 멈춤", onClick = { vm.pause() })
+        // 글자·버튼·키 패드 층은 카메라 구멍을 피하고, 위의 상대·링 그림은 화면 끝까지 그린다
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+            Row(Modifier.align(Alignment.TopStart).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HudChip(ui.topLeft)
+                HudChip("Ⅱ 멈춤", onClick = { vm.pause() })
+            }
+            HudChip(ui.topRight, Modifier.align(Alignment.TopEnd).padding(16.dp))
+            if (ui.learnStage == null) PracticeLayer(ui, vm) else LearnLayer(ui, vm)
+            ui.banner?.let { Banner(it, Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 40.dp)) }
         }
-        HudChip(ui.topRight, Modifier.align(Alignment.TopEnd).padding(16.dp))
-        if (ui.learnStage == null) PracticeLayer(ui, vm) else LearnLayer(ui, vm)
-        ui.banner?.let { Banner(it, Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 40.dp)) }
         if (ui.paused) PausedOverlay(onResume = { vm.resume() }, onQuit = vm::quit)
     }
 }
@@ -79,7 +95,6 @@ private fun BoxScope.LearnLayer(ui: PlayUi, vm: SparringViewModel) {
         ui.situation?.let { Text(it, color = SpTell, fontSize = 13.sp, fontWeight = FontWeight.Black) }
         if (ui.learnStage == LearnStage.CHOOSING) {
             Text("어떻게 할까요?", color = SpBone, fontSize = 24.sp, fontWeight = FontWeight.Black)
-            HudChip("Ⅱ 잠깐 멈춤")
         }
     }
     if (ui.learnStage == LearnStage.INTRO) return
@@ -160,10 +175,10 @@ private fun HudChip(text: String, modifier: Modifier = Modifier, onClick: (() ->
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         modifier = modifier
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick).minimumInteractiveComponentSize() else Modifier)
             .clip(shape)
             .background(Color(0xD115161B))
             .border(1.dp, SpBone.copy(alpha = 0.1f), shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
