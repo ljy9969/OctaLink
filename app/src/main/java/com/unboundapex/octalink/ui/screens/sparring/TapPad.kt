@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,9 +41,10 @@ fun TapPad(
     modifier: Modifier = Modifier,
     keySize: Dp = 58.dp,
 ) {
+    val currentOnKey by rememberUpdatedState(onKey)
     BoxWithConstraints(modifier) {
-        val w = maxWidth - keySize
-        val h = maxHeight - keySize
+        val w = (maxWidth - keySize).coerceAtLeast(0.dp)
+        val h = (maxHeight - keySize).coerceAtLeast(0.dp)
         keys.forEach { k ->
             val glow = k.action == glowing
             val shape = if (k.action.isDefense) RoundedCornerShape(16.dp) else CircleShape
@@ -53,7 +56,7 @@ fun TapPad(
                     .clip(shape)
                     .background(Color(0xE01E212B))
                     .border(if (glow) 2.dp else 1.5.dp, if (glow) SpTell else Color(0xFF3A3E4E), shape)
-                    .pointerInput(k.action) { detectTapGestures(onPress = { onKey(k.action) }) }
+                    .pointerInput(k.action) { detectTapGestures(onPress = { currentOnKey(k.action) }) }
                     .semantics {
                         contentDescription = k.action.chip
                         role = Role.Button
