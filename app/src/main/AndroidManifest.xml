@@ -27,6 +27,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
+    <!-- 가상 스파링 타격 효과 진동 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:name=".OctaLinkApplication"
         android:allowBackup="true"
