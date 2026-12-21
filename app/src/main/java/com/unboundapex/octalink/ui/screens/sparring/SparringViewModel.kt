@@ -259,6 +259,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun handleJudge(events: List<JudgeEvent>, now: Long, scenario: Scenario?) {
+        var shown = false   // 이 묶음에서 앞 이벤트가 이미 글자를 띄웠는지
         for (e in events) {
             if (e is JudgeEvent.Dodged || e is JudgeEvent.CounterLanded) cueDone++
             // 반격이 없는 상황(어퍼 → 가드 등)의 퍼펙트는 때린 효과 없이
@@ -279,10 +280,12 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
                 // 애니메이션 줄이기: 그래픽이 빠지므로 글자로 알린다
                 banner = Feedback(text = "적중", sub = e.action.label, tone = Tone.GOOD)
                 bannerUntil = now + BANNER_MS
+                shown = true
             }
-            if (f.text != null) {
+            if (f.text != null && !FeedbackMap.keepsEarlierBanner(e, shown)) {
                 banner = f
                 bannerUntil = now + BANNER_MS
+                shown = true
             }
         }
     }

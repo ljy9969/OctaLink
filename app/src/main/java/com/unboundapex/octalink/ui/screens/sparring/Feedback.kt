@@ -44,7 +44,7 @@ object FeedbackMap {
         JudgeEvent.Wasted -> Feedback(sfx = Sfx.TICK, text = "헛손질", sub = "−${-Points.WASTED}점", tone = Tone.BAD)
         is JudgeEvent.Finished -> when (e.result.verdict) {
             Verdict.PERFECT -> if (noCounter) {
-                Feedback(sfx = Sfx.WHOOSH, haptic = Haptic.PERFECT, text = "퍼펙트", sub = resultSub(e.result), tone = Tone.GOOD)
+                Feedback(haptic = Haptic.PERFECT, text = "퍼펙트", sub = resultSub(e.result), tone = Tone.GOOD)
             } else {
                 Feedback(Sfx.HIT, 0.85f, Haptic.PERFECT, Visual.SPARK_BIG, "퍼펙트", resultSub(e.result), Tone.GOOD)
             }
@@ -54,6 +54,11 @@ object FeedbackMap {
             else -> null
         }
     }
+
+    /** 같은 판정 묶음에서 앞 이벤트가 이미 글자를 띄웠다면, 이 이벤트의 글자(놓침·아까움)로 덮지 않는다. 성공 끝 글자는 덮어도 된다. */
+    fun keepsEarlierBanner(e: JudgeEvent, earlierBannerShown: Boolean): Boolean =
+        earlierBannerShown && e is JudgeEvent.Finished &&
+            (e.result.verdict == Verdict.DODGED || e.result.verdict == Verdict.PARTIAL)
 
     /** 반격 효과음 높낮이 — 펀치마다 조금씩 다르게. */
     fun pitch(a: Action): Float = when (a) {

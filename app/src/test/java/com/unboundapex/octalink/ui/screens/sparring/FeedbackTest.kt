@@ -5,6 +5,7 @@ import com.unboundapex.octalink.data.sparring.judge.ScenarioResult
 import com.unboundapex.octalink.data.sparring.judge.Verdict
 import com.unboundapex.octalink.data.sparring.script.Action
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,11 +40,20 @@ class FeedbackTest {
     @Test fun perfectWithoutCounter_isNotAHit() {
         // 어퍼 → 가드처럼 반격이 없는 상황 — 때린 효과(불꽃·'팍'·멈칫) 없이 글자와 퍼펙트 진동만
         val f = FeedbackMap.of(JudgeEvent.Finished(ScenarioResult("s", Verdict.PERFECT, 290, 45, 0)), noCounter = true)!!
-        assertEquals(Sfx.WHOOSH, f.sfx)
+        assertNull(f.sfx)   // 피함 소리가 이미 났으므로 겹치지 않게
         assertEquals(Haptic.PERFECT, f.haptic)
         assertNull(f.visual)
         assertEquals("퍼펙트", f.text)
         assertEquals("+45점 · 반응 0.29초", f.sub)
+    }
+
+    @Test fun earlierBannerIsNotOverwrittenByMissedOrPartialFinish() {
+        fun fin(v: Verdict) = JudgeEvent.Finished(ScenarioResult("s", v, null, 0, 0))
+        assertTrue(FeedbackMap.keepsEarlierBanner(fin(Verdict.DODGED), true))
+        assertTrue(FeedbackMap.keepsEarlierBanner(fin(Verdict.PARTIAL), true))
+        assertFalse(FeedbackMap.keepsEarlierBanner(fin(Verdict.DODGED), false))   // 앞 글자가 없으면 띄운다
+        assertFalse(FeedbackMap.keepsEarlierBanner(fin(Verdict.PERFECT), true))   // 성공 글자는 덮어도 된다
+        assertFalse(FeedbackMap.keepsEarlierBanner(fin(Verdict.GOOD), true))
     }
 
     @Test fun wastedShowsPenalty() {
