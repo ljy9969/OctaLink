@@ -30,6 +30,10 @@ object RecordCodec {
     /** 새 기록을 앞에 붙이고 최근 [MAX] 개만 남긴다. */
     fun append(list: List<SparringRecord>, r: SparringRecord): List<SparringRecord> = (listOf(r) + list).take(MAX)
 
+    /** 맨 앞(가장 최근) 기록의 두려움 점수(후)만 [v] 로 바꾼다. 빈 목록이면 그대로. */
+    fun withLatestFearAfter(list: List<SparringRecord>, v: Int?): List<SparringRecord> =
+        if (list.isEmpty()) list else listOf(list.first().copy(fearAfter = v)) + list.drop(1)
+
     private fun toJson(r: SparringRecord) = JSONObject().apply {
         put("at", r.atMs)
         put("mode", r.mode)

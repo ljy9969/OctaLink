@@ -29,6 +29,17 @@ class RecordCodecTest {
         assertEquals(6L, list.last().atMs)
     }
 
+    @Test fun withLatestFearAfterEmptyStaysEmpty() {
+        assertEquals(emptyList<SparringRecord>(), RecordCodec.withLatestFearAfter(emptyList(), 4))
+    }
+
+    @Test fun withLatestFearAfterChangesOnlyFirst() {
+        val list = listOf(rec(2).copy(fearAfter = null), rec(1))
+        val out = RecordCodec.withLatestFearAfter(list, 7)
+        assertEquals(listOf(rec(2).copy(fearAfter = 7), rec(1)), out)
+        assertEquals(null, RecordCodec.withLatestFearAfter(list, null).first().fearAfter)
+    }
+
     @Test fun skipsBrokenEntries() {
         val mixed = RecordCodec.encode(listOf(rec(1))).dropLast(1) + ",{\"at\":5}]"
         assertEquals(listOf(rec(1)), RecordCodec.decode(mixed))

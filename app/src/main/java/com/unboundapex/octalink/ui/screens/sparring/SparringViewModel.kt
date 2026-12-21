@@ -104,6 +104,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var frozen: OpponentFrame? = null
     private var cueDone = 0
     private var cueKey: Pair<String?, Long>? = null
+    /** 이번 라운드 기록이 이미 저장됐는지(두려움 점수는 저장된 기록을 고친다). */
+    private var recordSaved = false
 
     private fun gameNow(real: Long) = real - pausedTotal - (pausedAt?.let { real - it } ?: 0L)
 
@@ -131,6 +133,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         cueKey = null
         summary = null
         fearAfter = null
+        recordSaved = false
         val now = gameNow(real)
         val random = Random(real)
         if (settings.mode == SparringMode.LEARN && only == null) {
@@ -172,9 +175,13 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun nextLearn(real: Long = SystemClock.uptimeMillis()) {
+        if (pausedAt != null) return
         val e = learn ?: return
         e.next(gameNow(real))
-        if (e.stage == LearnStage.DONE) finishRound(e.tally.summary())
+        if (e.stage == LearnStage.DONE) {
+            roundEndCue()
+            finishRound(e.tally.summary())
+        }
     }
 
     fun pause(real: Long = SystemClock.uptimeMillis()) {
@@ -195,7 +202,10 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     fun submitFearAfter(v: Int?) {
         fearAfter = v
-        saveRecord()
+        if (recordSaved && v != null) {
+            runCatching { store.setLatestFearAfter(v) }
+                .onFailure { android.util.Log.w("Sparring", "두려움 점수 저장 실패", it) }
+        }
         step = SparringStep.RESULT
     }
 
@@ -216,12 +226,17 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
             when (ev) {
                 is EngineEvent.Judge -> handleJudge(listOf(ev.event), now, e.scenario)
                 is EngineEvent.ScenarioDone -> if (ev.streakBonus > 0) {
-                    banner = Feedback(text = "연속 ${e.tally.streak}번 성공", sub = "+${ev.streakBonus}점", tone = Tone.GOOD)
+                    val cur = banner
+                    val bonus = "연속 ${e.tally.streak}번 +${ev.streakBonus}점"
+                    banner = if (cur != null && now <= bannerUntil) {
+                        cur.copy(sub = listOfNotNull(cur.sub, bonus).joinToString(" · "))
+                    } else {
+                        Feedback(text = "연속 ${e.tally.streak}번 성공", sub = "+${ev.streakBonus}점", tone = Tone.GOOD)
+                    }
                     bannerUntil = now + BANNER_MS
                 }
                 EngineEvent.RoundOver -> {
-                    if (settings.sound) sounds.play(Sfx.BELL)
-                    if (settings.vibration) haptics.play(Haptic.ROUND_END)
+                    roundEndCue()
                     finishRound(e.tally.summary())
                     return
                 }
@@ -245,6 +260,10 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
                     effects += ActiveEffect(v, now)
                     if (v == Visual.SPARK || v == Visual.SPARK_BIG) freezeUntil = now + HIT_STOP_MS
                 }
+            } else if (e is JudgeEvent.CounterLanded) {
+                // 애니메이션 줄이기: 그래픽이 빠지므로 글자로 알린다
+                banner = Feedback(text = "적중", sub = e.action.label, tone = Tone.GOOD)
+                bannerUntil = now + BANNER_MS
             }
             if (f.text != null) {
                 banner = f
@@ -257,12 +276,14 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         summary = s
         practice = null
         learn = null
-        if (settings.fearBefore != null) {
-            step = SparringStep.FEAR_AFTER
-        } else {
-            saveRecord()
-            step = SparringStep.RESULT
-        }
+        saveRecord()   // 두려움 점수(후)는 나중에 이 기록을 고친다
+        step = if (settings.fearBefore != null) SparringStep.FEAR_AFTER else SparringStep.RESULT
+    }
+
+    /** 라운드 끝 종소리·긴 진동. */
+    private fun roundEndCue() {
+        if (settings.sound) sounds.play(Sfx.BELL)
+        if (settings.vibration) haptics.play(Haptic.ROUND_END)
     }
 
     private fun saveRecord() {
@@ -274,7 +295,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
                     settings.fearBefore, fearAfter, s,
                 ),
             )
-        }
+            recordSaved = true
+        }.onFailure { android.util.Log.w("Sparring", "기록 저장 실패", it) }
     }
 
     private fun buildUi(now: Long): PlayUi {

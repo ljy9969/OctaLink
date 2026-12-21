@@ -12,6 +12,11 @@ class SparringStore(context: Context) {
         prefs.edit().putString(KEY_RECORDS, RecordCodec.encode(RecordCodec.append(records(), r))).apply()
     }
 
+    /** 가장 최근 기록의 두려움 점수(후)만 고쳐 저장한다. */
+    fun setLatestFearAfter(v: Int?) {
+        prefs.edit().putString(KEY_RECORDS, RecordCodec.encode(RecordCodec.withLatestFearAfter(records(), v))).apply()
+    }
+
     var soundOn: Boolean
         get() = prefs.getBoolean("sound", true)
         set(v) { prefs.edit().putBoolean("sound", v).apply() }
