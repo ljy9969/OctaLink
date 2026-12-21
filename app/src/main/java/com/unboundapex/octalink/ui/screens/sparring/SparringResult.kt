@@ -22,7 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +33,8 @@ import java.util.Locale
 
 @Composable
 internal fun FearAfter(vm: SparringViewModel) {
-    var v by remember { mutableStateOf(vm.settings.fearBefore) }
+    // 회전해도 고른 값이 남게
+    var v by rememberSaveable { mutableStateOf(vm.settings.fearBefore) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

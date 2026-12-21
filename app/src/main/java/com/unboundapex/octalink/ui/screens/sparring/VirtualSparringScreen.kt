@@ -34,7 +34,7 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
     val view = LocalView.current
     val playing = vm.step == SparringStep.PLAY
 
-    // 플레이 중에만 가로 고정 + 상태·내비게이션 막대 숨김 + 화면 꺼짐 방지. 회전으로 다시 만들어질 때는 되돌리지 않는다.
+    // 플레이 중에만 가로 고정 + 상태·내비게이션 막대 숨김. 회전으로 다시 만들어질 때는 되돌리지 않는다.
     DisposableEffect(playing) {
         if (playing && activity != null) {
             if (vm.originalOrientation == null) vm.originalOrientation = activity.requestedOrientation
@@ -43,7 +43,6 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(WindowInsetsCompat.Type.systemBars())
             }
-            view.keepScreenOn = true
         } else if (activity != null && vm.originalOrientation == null &&
             activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         ) {
@@ -54,11 +53,17 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
         onDispose {
             if (activity != null && !activity.isChangingConfigurations) {
                 WindowCompat.getInsetsController(activity.window, view).show(WindowInsetsCompat.Type.systemBars())
-                view.keepScreenOn = false
                 vm.originalOrientation?.let { activity.requestedOrientation = it }
                 vm.originalOrientation = null
             }
         }
+    }
+
+    // 화면 꺼짐 방지는 플레이 중이고 멈추지 않았을 때만(멈춘 채 두면 평소처럼 꺼진다).
+    val keepOn = playing && vm.play?.paused != true
+    DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
     }
 
     // 다른 앱으로 가거나 전화가 오면 멈춘다(회전으로 인한 일시 정지는 제외).
@@ -71,8 +76,13 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
         onDispose { lifecycle.removeObserver(obs) }
     }
 
+    // 플레이 중 뒤로 가기 = 멈춤, 멈춘 상태에서 뒤로 가기 = 이어 하기.
     BackHandler(enabled = vm.step != SparringStep.SETUP) {
-        if (vm.step == SparringStep.PLAY) vm.pause() else vm.backToSetup()
+        when {
+            vm.step != SparringStep.PLAY -> vm.backToSetup()
+            vm.isPaused -> vm.resume()
+            else -> vm.pause()
+        }
     }
 
     if (vm.loadFailed) {

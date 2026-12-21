@@ -69,6 +69,22 @@ class FeedbackTest {
         assertEquals("반응 0.20초", FeedbackMap.of(JudgeEvent.Dodged(0, 200))!!.sub)
     }
 
+    // 해설 "정답은 '…'이에요/예요" — 마지막 한글 음절 받침
+    @Test fun ieyo_batchimTakesIeyo() {
+        assertEquals("이에요", ieyo("↘ 더킹하고 훅"))
+        assertEquals("이에요", ieyo("→ 슬립, ← 슬립하고 훅"))
+    }
+
+    @Test fun ieyo_openSyllableTakesYeyo() {
+        assertEquals("예요", ieyo("→ 슬립하고 투"))
+        assertEquals("예요", ieyo("가드로 막기"))
+    }
+
+    @Test fun ieyo_nonHangulTakesIeyo() {
+        assertEquals("이에요", ieyo("1-2"))
+        assertEquals("이에요", ieyo(""))
+    }
+
     @Test fun effectProgress() {
         val e = ActiveEffect(Visual.SPARK, 1000)
         assertEquals(0.5f, e.progress(1090), 1e-4f)

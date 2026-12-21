@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,9 +58,14 @@ fun TapPad(
                     .background(Color(0xE01E212B))
                     .border(if (glow) 2.dp else 1.5.dp, if (glow) SpTell else Color(0xFF3A3E4E), shape)
                     .pointerInput(k.action) { detectTapGestures(onPress = { currentOnKey(k.action) }) }
-                    .semantics {
-                        contentDescription = k.action.chip
+                    // 화면 읽기 프로그램: 키 하나를 한 버튼으로 읽고(안쪽 글자를 따로 읽지 않게), 두 번 탭하면 누름
+                    .semantics(mergeDescendants = true) {
                         role = Role.Button
+                        contentDescription = k.action.chip
+                        onClick {
+                            currentOnKey(k.action)
+                            true
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {

@@ -35,6 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +71,8 @@ internal fun SparringPlay(vm: SparringViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HudChip(ui.topLeft)
-                HudChip("Ⅱ 멈춤", onClick = { vm.pause() })
+                // 화면 읽기 프로그램이 로마 숫자 'Ⅱ'를 읽지 않게
+                HudChip("Ⅱ 멈춤", Modifier.semantics { contentDescription = "멈춤" }, onClick = { vm.pause() })
             }
             // 왼쪽 위 줄(누름 영역 48dp)과 같은 높이 줄의 가운데에 맞춘다
             Box(Modifier.align(Alignment.TopEnd).padding(16.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
@@ -124,7 +129,7 @@ private fun BoxScope.LearnLayer(ui: PlayUi, vm: SparringViewModel) {
                             append(if (chosen.correct) "맞아요. " else "아쉬워요. ")
                         }
                         append(chosen.why)
-                        if (!chosen.correct) append(" 정답은 '${correct.label}'이에요.")
+                        if (!chosen.correct) append(" 정답은 '${correct.label}'${ieyo(correct.label)}.")
                     },
                     color = SpBone,
                     fontSize = 13.sp,
@@ -148,6 +153,7 @@ private fun ChoiceButton(c: Choice, i: Int, ui: PlayUi, modifier: Modifier, onCl
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier
+            .heightIn(min = 48.dp)   // 누름 영역 최소 48dp
             .alpha(if (choosing || ui.chosen == c || (reveal && c.correct)) 1f else 0.45f)
             .clip(shape)
             .background(Color(0xEB1E212B))
@@ -169,7 +175,8 @@ private fun Banner(f: Feedback, modifier: Modifier) {
         Tone.BAD -> SpHurt
         Tone.NEUTRAL -> SpBone
     }
-    Column(modifier) {
+    // 판정 글자가 바뀌면 화면 읽기 프로그램이 (말하던 것을 끊지 않고) 읽는다. 큰 글자·작은 글씨를 한 번에 읽게 묶는다.
+    Column(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         f.text?.let { Text(it, color = color, fontSize = 32.sp, fontWeight = FontWeight.Black) }
         f.sub?.let { Text(it, color = SpBone, fontSize = 13.sp) }
     }

@@ -1,15 +1,17 @@
 package com.unboundapex.octalink.ui.screens.sparring
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unboundapex.octalink.data.sparring.play.Speed
 import kotlin.math.roundToInt
@@ -98,6 +103,7 @@ internal fun FearPicker(value: Int?, onChange: (Int?) -> Unit) {
         Slider(
             value = (value ?: 5).toFloat(),
             onValueChange = { onChange(it.roundToInt()) },
+            modifier = Modifier.semantics { contentDescription = "두려움 점수" },
             valueRange = 0f..10f,
             steps = 9,
             enabled = value != null,
@@ -106,8 +112,16 @@ internal fun FearPicker(value: Int?, onChange: (Int?) -> Unit) {
             Text("0 전혀 안 두려워요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("10 매우 두려워요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = value == null, onCheckedChange = { skip -> onChange(if (skip) null else 5) })
+        // 줄 전체가 한 체크 상자(화면 읽기 프로그램이 글자와 상태를 함께 읽는다)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = value == null,
+                role = Role.Checkbox,
+                onValueChange = { skip -> onChange(if (skip) null else 5) },
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = value == null, onCheckedChange = null)
             Text("건너뛰기 · 점수는 휴대폰 안에만 저장돼요", style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -129,7 +143,7 @@ private fun ModeCard(title: String, desc: String, selected: Boolean, modifier: M
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 shape,
             )
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -140,8 +154,13 @@ private fun ModeCard(title: String, desc: String, selected: Boolean, modifier: M
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    // 줄 전체가 한 스위치(글자를 눌러도 바뀌고, 화면 읽기 프로그램이 이름과 상태를 함께 읽는다)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

@@ -63,7 +63,10 @@ data class PlayUi(
 
 class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SparringStore(app)
-    val library: MotionLibrary = MotionLibrary.fromAssets(app.assets)
+    val library: MotionLibrary = MotionLibrary.fromAssets(app.assets).also {
+        // 깨진 좌표 파일은 건너뛰고 기록한다(설계 3장)
+        if (it.errors.isNotEmpty()) android.util.Log.w("Sparring", "동작 파일을 읽지 못함: ${it.errors.joinToString(" / ")}")
+    }
 
     /** 좌표 파일이 있는 상황만 쓴다(깨진 파일이 있으면 그 상황만 빠진다). */
     val deck: List<Scenario> = ScenarioDeck.all.filter { library[it.clipId] != null }
@@ -95,6 +98,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var practice: PracticeEngine? = null
     private var learn: LearnEngine? = null
     private var roundDeck: List<Scenario> = deck
+    /** 마지막 [start] 의 조건(약한 상황만 다시 했는지) — "한 번 더"는 같은 조건으로. */
+    private var lastOnly: List<Scenario>? = null
     private var pausedTotal = 0L
     private var pausedAt: Long? = null
     /** 시작 직후 가로 전환을 기다리는 동안의 시작 시각(null = 기다리지 않음). 이 동안 게임 시계는 멈춘다. */
@@ -108,6 +113,9 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     private var cueKey: Pair<String?, Long>? = null
     /** 이번 라운드 기록이 이미 저장됐는지(두려움 점수는 저장된 기록을 고친다). */
     private var recordSaved = false
+
+    /** 멈춘 상태인지(뒤로 가기 = 이어 하기). */
+    val isPaused: Boolean get() = pausedAt != null
 
     private fun gameNow(real: Long) =
         real - pausedTotal - (pausedAt?.let { real - it } ?: 0L) - (waitingSince?.let { real - it } ?: 0L)
@@ -125,6 +133,7 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [only] 가 있으면(가장 약한 상황만 다시) 그 상황들로 연습 라운드를 한다. */
     fun start(only: List<Scenario>? = null, real: Long = SystemClock.uptimeMillis()) {
+        lastOnly = only
         roundDeck = only ?: deck
         pausedTotal = 0
         pausedAt = null
@@ -230,7 +239,8 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
         start(only = deck.filter { it.id == id })
     }
 
-    fun again() = start()
+    /** 방금 한 것과 같은 조건(모드·약한 상황만 여부)으로 다시. 모드는 설정 그대로라 [lastOnly] 만 기억하면 된다. */
+    fun again() = start(only = lastOnly)
 
     fun backToSetup() {
         step = SparringStep.SETUP

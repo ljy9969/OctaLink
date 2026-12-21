@@ -70,3 +70,13 @@ object FeedbackMap {
     private fun resultSub(r: ScenarioResult) =
         listOfNotNull("+${r.score}점", r.reactionMs?.let { "반응 ${seconds(it)}" }).joinToString(" · ")
 }
+
+/**
+ * "'…'이에요/예요"의 조사 — 마지막 글자가 받침 있는 한글 음절이면 "이에요", 받침이 없으면 "예요".
+ * 한글로 끝나지 않으면 "이에요".
+ */
+internal fun ieyo(word: String): String {
+    val c = word.trimEnd().lastOrNull() ?: return "이에요"
+    if (c !in '가'..'힣') return "이에요"
+    return if ((c - '가') % 28 == 0) "예요" else "이에요"
+}

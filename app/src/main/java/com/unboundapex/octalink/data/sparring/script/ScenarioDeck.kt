@@ -81,7 +81,7 @@ object ScenarioDeck {
             "onetwo_slip_slip_hook", "원투 → 슬립·슬립·훅", "상대가 원투를 내요", ScenarioKind.ATTACK, "onetwo",
             listOf(SLIP_RIGHT, SLIP_LEFT), listOf(HOOK),
             listOf(
-                Choice("→ 슬립, ← 슬립 하고 훅", true, "잽은 바깥으로, 투는 반대쪽으로 빠지면 두 주먹이 모두 지나가고 훅을 돌려줄 수 있어요."),
+                Choice("→ 슬립, ← 슬립하고 훅", true, "잽은 바깥으로, 투는 반대쪽으로 빠지면 두 주먹이 모두 지나가고 훅을 돌려줄 수 있어요."),
                 Choice("같은 쪽으로 두 번 슬립", false, "같은 쪽으로 두 번 빠지면 두 번째 주먹이 그쪽으로 따라와요."),
                 Choice("뒤로 크게 물러나기만", false, "물러나기만 하면 상대가 계속 밀고 들어와요. 피하면서 돌려줄 기회를 봐요."),
             ),
