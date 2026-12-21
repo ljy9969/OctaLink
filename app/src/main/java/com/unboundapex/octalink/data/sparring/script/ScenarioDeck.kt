@@ -15,7 +15,7 @@ import com.unboundapex.octalink.data.sparring.script.Action.SLIP_RIGHT
 object ScenarioDeck {
     val all: List<Scenario> = listOf(
         Scenario(
-            "jab_slip_cross", "잽 → 슬립·투", "상대가 잽을 냅니다", ScenarioKind.ATTACK, "jab",
+            "jab_slip_cross", "잽 → 슬립·투", "상대가 잽을 내요", ScenarioKind.ATTACK, "jab",
             listOf(SLIP_RIGHT), listOf(CROSS),
             listOf(
                 Choice("→ 슬립하고 투", true, "바깥쪽으로 빠지면 상대 왼손이 어깨 위로 지나가고, 비어 있는 얼굴에 투가 들어가요."),
@@ -24,7 +24,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "onetwo_guard_return", "원투 → 가드·원투", "상대가 원투를 냅니다", ScenarioKind.ATTACK, "onetwo",
+            "onetwo_guard_return", "원투 → 가드·원투", "상대가 원투를 내요", ScenarioKind.ATTACK, "onetwo",
             listOf(GUARD, GUARD), listOf(JAB, CROSS),
             listOf(
                 Choice("가드로 두 번 막고 원투", true, "두 주먹을 가드로 받고 바로 원투로 돌려주면, 상대가 손을 거두는 순간이 빈틈이 돼요."),
@@ -33,7 +33,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "hook_duck_hook", "왼훅 → 더킹·훅", "상대가 왼훅을 냅니다", ScenarioKind.ATTACK, "lead_hook",
+            "hook_duck_hook", "왼훅 → 더킹·훅", "상대가 왼훅을 내요", ScenarioKind.ATTACK, "lead_hook",
             listOf(DUCK_RIGHT), listOf(HOOK),
             listOf(
                 Choice("↘ 더킹하고 훅", true, "무릎을 굽혀 훅 아래로 빠지면 주먹이 머리 위로 지나가고, 일어서며 훅을 돌려줄 수 있어요."),
@@ -42,7 +42,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "cross_slip_hook", "투 → 슬립·훅", "상대가 오른손 스트레이트를 냅니다", ScenarioKind.ATTACK, "cross",
+            "cross_slip_hook", "투 → 슬립·훅", "상대가 오른손 스트레이트를 내요", ScenarioKind.ATTACK, "cross",
             listOf(SLIP_LEFT), listOf(HOOK),
             listOf(
                 Choice("← 슬립하고 훅", true, "왼쪽으로 빠지면 상대 오른손이 바깥으로 흘러가고, 열린 옆얼굴에 훅이 들어가요."),
@@ -51,7 +51,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "opening_onetwo", "빈틈 → 원투", "상대 가드가 내려갑니다", ScenarioKind.OPENING, "guard_drop",
+            "opening_onetwo", "빈틈 → 원투", "상대 가드가 내려가요", ScenarioKind.OPENING, "guard_drop",
             emptyList(), listOf(JAB, CROSS),
             listOf(
                 Choice("바로 원투", true, "가드가 내려간 순간이 기회예요. 가장 빠른 원투로 바로 들어가요."),
@@ -60,7 +60,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "uppercut_guard", "어퍼 → 가드", "상대가 어퍼를 냅니다", ScenarioKind.ATTACK, "uppercut",
+            "uppercut_guard", "어퍼 → 가드", "상대가 어퍼를 내요", ScenarioKind.ATTACK, "uppercut",
             listOf(GUARD), emptyList(),
             listOf(
                 Choice("가드로 막기", true, "어퍼는 아래에서 올라와요. 팔꿈치를 붙이고 가드를 단단히 하면 막을 수 있어요."),
@@ -69,7 +69,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "jab_feint_hold", "잽 속임 → 참기", "상대가 잽을 내려는 것 같습니다", ScenarioKind.FEINT, "jab_feint",
+            "jab_feint_hold", "잽 속임 → 참기", "상대가 잽을 내려는 것 같아요", ScenarioKind.FEINT, "jab_feint",
             emptyList(), emptyList(),
             listOf(
                 Choice("가드 유지하고 지켜보기", true, "속임 동작에 움찔하면 상대가 진짜 공격을 넣을 틈이 생겨요. 가드를 지키고 끝까지 봐요."),
@@ -78,7 +78,7 @@ object ScenarioDeck {
             ),
         ),
         Scenario(
-            "onetwo_slip_slip_hook", "원투 → 슬립·슬립·훅", "상대가 원투를 냅니다", ScenarioKind.ATTACK, "onetwo",
+            "onetwo_slip_slip_hook", "원투 → 슬립·슬립·훅", "상대가 원투를 내요", ScenarioKind.ATTACK, "onetwo",
             listOf(SLIP_RIGHT, SLIP_LEFT), listOf(HOOK),
             listOf(
                 Choice("→ 슬립, ← 슬립 하고 훅", true, "잽은 바깥으로, 투는 반대쪽으로 빠지면 두 주먹이 모두 지나가고 훅을 돌려줄 수 있어요."),
