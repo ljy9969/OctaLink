@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>상대 동작 미리보기</title>
+<style>
+  body { margin: 0; padding: 16px; display: grid; gap: 12px; background: #0B0B0F; color: #F5F2EC; font-family: "Malgun Gothic", sans-serif; font-size: 14px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button, select { background: #1E212B; color: #F5F2EC; border: 1px solid #3A3A42; border-radius: 8px; padding: 6px 10px; font: inherit; }
+  button.on { border-color: #FFB020; color: #FFB020; }
+  #cv { width: 800px; height: 360px; border-radius: 16px; }
+  #tl { width: 800px; height: 28px; }
+  small { color: #8A8A93; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <input type="file" id="files" accept=".json" multiple>
+  <label>속도 <select id="speed"><option value="2">느리게</option><option value="1" selected>보통</option><option value="0.7">빠르게</option></select></label>
+  <button id="pauseBtn">멈춤</button>
+  <small id="info">app/src/main/assets/sparring/motions 의 json 파일을 모두 고르세요</small>
+</div>
+<div class="bar" id="list"></div>
+<canvas id="cv" width="1600" height="720"></canvas>
+<canvas id="tl" width="1600" height="56"></canvas>
+<script>
+// 앱(OpponentCanvas)과 같은 투영·그리기로 좌표 파일을 돌려 본다. 노란 띠 = 예비 동작~타격, 빨간 금 = 타격 순간, 초록 금 = 빈틈 시작.
+const clips = {}; let cur = null, t0 = performance.now(), paused = false, lastT = 0;
+const $ = id => document.getElementById(id);
+$('files').onchange = async e => {
+  for (const f of e.target.files) {
+    try { const c = JSON.parse(await f.text()); clips[c.id] = c; } catch (err) { $('info').textContent = f.name + ' 읽기 실패: ' + err.message; }
+  }
+  if (!cur) cur = Object.keys(clips).sort()[0] || null;
+  renderList();
+};
+$('pauseBtn').onclick = () => {
+  paused = !paused; $('pauseBtn').textContent = paused ? '이어서' : '멈춤';
+  if (!paused) t0 = performance.now() - lastT * Number($('speed').value);
+};
+function renderList() {
+  const box = $('list'); box.innerHTML = '';
+  Object.keys(clips).sort().forEach(id => {
+    const b = document.createElement('button'); b.textContent = id; b.className = id === cur ? 'on' : '';
+    b.onclick = () => { cur = id; t0 = performance.now(); renderList(); }; box.appendChild(b);
+  });
+}
+const ease = u => u * u * (3 - 2 * u);
+function poseAt(c, t) {
+  const k = c.keys; if (t <= 0) return k[0].pose;
+  const last = k[k.length - 1]; if (t >= last.t) return last.pose;
+  let i = 0; while (k[i + 1].t <= t) i++;
+  const a = k[i], b = k[i + 1], u = ease((t - a.t) / (b.t - a.t));
+  return a.pose.map((p, j) => p.map((v, n) => v + (b.pose[j][n] - v) * u));
+}
+function telegraph(c, t) {
+  for (const h of c.marks.hits || []) {
+    const ramp = Math.max(1, Math.min(300, h.impact - h.tell));
+    if (t >= h.tell && t <= h.impact) return [Math.min(1, (t - h.tell) / ramp), h.hand];
+    if (t > h.impact && t <= h.impact + 150) return [1 - (t - h.impact) / 150, h.hand];
+  }
+  return [0, null];
+}
+function project(cam, p) { const s = cam.F / Math.max(0.3, cam.D - p[2]); return { x: cam.cx + p[0] * s, y: cam.cy + (cam.eye - p[1]) * s, s }; }
+function arena(ctx, w, h, cam) {
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1B1C24'); g.addColorStop(1, '#0B0B0F');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  const f = [[-3.2, 0, -1.8], [3.2, 0, -1.8], [3.2, 0, 1.6], [-3.2, 0, 1.6]].map(p => project(cam, p));
+  ctx.fillStyle = '#17181F'; ctx.beginPath(); f.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.fill();
+  [0.45, 0.85, 1.25].forEach(y => { const a = project(cam, [-3.2, y, -1.8]), b = project(cam, [3.2, y, -1.8]);
+    ctx.strokeStyle = 'rgba(200,16,46,.55)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+}
+function fighter(ctx, cam, P, glow, hand) {
+  const J = {}; for (const k in P) J[k] = project(cam, P[k]);
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.beginPath(); ctx.ellipse((J.lAn.x + J.rAn.x) / 2, (J.lAn.y + J.rAn.y) / 2 + 4, Math.abs(J.lAn.x - J.rAn.x) * 0.9 + 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+  const items = [];
+  const seg = (a, b, th, col) => items.push({ z: (P[a][2] + P[b][2]) / 2, draw() {
+    const A = J[a], B = J[b], w = th * (A.s + B.s) / 2; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0A0A0D'; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); } });
+  const LIMB = '#30333F', LEG = '#22242C';
+  seg('lHip', 'lKn', .15, LEG); seg('lKn', 'lAn', .11, LEG); seg('rHip', 'rKn', .15, LEG); seg('rKn', 'rAn', .11, LEG);
+  items.push({ z: 0, draw() {
+    ctx.fillStyle = '#30333F'; ctx.strokeStyle = '#0A0A0D'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(J.lSh.x + 6, J.lSh.y); ctx.lineTo(J.rSh.x - 6, J.rSh.y); ctx.lineTo(J.rHip.x - 2, J.rHip.y); ctx.lineTo(J.lHip.x + 2, J.lHip.y); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.strokeStyle = '#C8102E'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(J.rHip.x - 2, J.rHip.y); ctx.lineTo(J.lHip.x + 2, J.lHip.y); ctx.stroke(); } });
+  seg('neck', 'head', .09, LIMB); seg('rSh', 'rEl', .095, LIMB); seg('rEl', 'rGl', .085, LIMB); seg('lSh', 'lEl', .095, LIMB); seg('lEl', 'lGl', .085, LIMB);
+  items.push({ z: P.head[2], draw() {
+    const H = J.head, r = 0.118 * H.s; ctx.fillStyle = '#3A0E16'; ctx.strokeStyle = '#0A0A0D'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(H.x, H.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
+    ctx.fillStyle = '#121318'; ctx.beginPath(); ctx.ellipse(H.x, H.y + r * 0.18, r * 0.55, r * 0.62, 0, 0, Math.PI * 2); ctx.fill(); } });
+  const glove = (k, tell) => items.push({ z: P[k][2] + 0.01, draw() {
+    const G = J[k], r = 0.088 * G.s;
+    if (tell && glow > 0) { const h = ctx.createRadialGradient(G.x, G.y, r * 0.6, G.x, G.y, r * 2.6);
+      h.addColorStop(0, `rgba(255,176,32,${0.55 * glow})`); h.addColorStop(1, 'rgba(255,176,32,0)'); ctx.fillStyle = h; ctx.beginPath(); ctx.arc(G.x, G.y, r * 2.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#C8102E'; ctx.strokeStyle = tell && glow > 0.3 ? `rgba(255,176,32,${glow})` : '#0A0A0D'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(G.x, G.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } });
+  glove('rGl', hand === 'r'); glove('lGl', hand === 'l');
+  items.sort((a, b) => a.z - b.z).forEach(i => i.draw());
+}
+function timeline(c, t, end) {
+  const ctx = $('tl').getContext('2d'); ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.fillStyle = '#15161B'; ctx.fillRect(0, 0, 800, 28);
+  const X = ms => 10 + (ms / (end + 400)) * 780;
+  ctx.fillStyle = '#3A3A42'; ctx.fillRect(X(0), 12, X(end) - X(0), 4);
+  for (const hm of c.marks.hits || []) { ctx.fillStyle = '#FFB020'; ctx.fillRect(X(hm.tell), 10, X(hm.impact) - X(hm.tell), 8); ctx.fillStyle = '#C8102E'; ctx.fillRect(X(hm.impact) - 1, 4, 3, 20); }
+  if (c.marks.open != null) { ctx.fillStyle = '#3DDC97'; ctx.fillRect(X(c.marks.open) - 1, 4, 3, 20); }
+  ctx.fillStyle = '#F5F2EC'; ctx.fillRect(X(t) - 1, 0, 2, 28);
+}
+function frame(now) {
+  const ctx = $('cv').getContext('2d'); ctx.setTransform(2, 0, 0, 2, 0, 0);
+  const w = 800, h = 360, cam = { F: h * 0.92, D: 2.6, eye: 1.45, cx: w / 2, cy: h * 0.36 };
+  arena(ctx, w, h, cam);
+  const c = clips[cur];
+  if (c) {
+    const sp = Number($('speed').value), end = c.keys[c.keys.length - 1].t;
+    const t = paused ? lastT : ((now - t0) / sp) % (end + 400);
+    lastT = t;
+    const pose = poseAt(c, Math.min(t, end)), P = {}; c.joints.forEach((n, i) => P[n] = pose[i]);
+    const [g, hand] = telegraph(c, t);
+    fighter(ctx, cam, P, g, hand);
+    timeline(c, t, end);
+    $('info').textContent = `${c.id} · ${Math.round(t)} / ${end}ms`;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
