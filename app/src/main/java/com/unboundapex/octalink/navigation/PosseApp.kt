@@ -98,6 +98,7 @@ sealed class Route(val path: String, val label: String, val icon: ImageVector) {
     data object MyAttendance : Route("my_attendance", "내 출석", Icons.Outlined.CheckCircle)
     data object AiRoutine : Route("ai_routine", "AI 코치의 맞춤 루틴", Icons.Outlined.CheckCircle)
     data object ShadowCoach : Route("shadow_coach", "AI 쉐도우 코치", Icons.Outlined.SportsMma)
+    data object VirtualSparring : Route("virtual_sparring", "가상 스파링", Icons.Outlined.SportsMma)
     data object Exchange : Route("exchange", "교류전", Icons.Outlined.SportsMma)
     /** 교류전 지도·목록에서 가입 체육관 선택 → 관원 신청 페이지. */
     data object ExchangeGym : Route("exchange_gym/{gymId}", "교류 신청", Icons.Outlined.SportsMma) {
@@ -204,40 +205,42 @@ fun PosseApp() {
 
     Scaffold(
         bottomBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .navigationBarsPadding()
-                    .height(44.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEach { tab ->
-                    val selected = backStack?.destination?.hierarchy?.any { it.route == tab.path } == true
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable {
-                                if (currentRoute != tab.path) {
-                                    navController.navigate(tab.path) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            inclusive = false
-                                            saveState = false
+            if (currentRoute != Route.VirtualSparring.path) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .navigationBarsPadding()
+                        .height(44.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = backStack?.destination?.hierarchy?.any { it.route == tab.path } == true
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable {
+                                    if (currentRoute != tab.path) {
+                                        navController.navigate(tab.path) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                inclusive = false
+                                                saveState = false
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = false
                                         }
-                                        launchSingleTop = true
-                                        restoreState = false
                                     }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -256,6 +259,7 @@ fun PosseApp() {
                     onOpenMyAttendance = { navController.navigate(Route.MyAttendance.path) },
                     onOpenAiRoutine = { navController.navigate(Route.AiRoutine.path) },
                     onOpenShadowCoach = { navController.navigate(Route.ShadowCoach.path) },
+                    onOpenVirtualSparring = { navController.navigate(Route.VirtualSparring.path) },
                     onOpenExchange = { navController.navigate(Route.Exchange.path) },
                 )
             }
@@ -270,6 +274,9 @@ fun PosseApp() {
             }
             composable(Route.ShadowCoach.path) {
                 ShadowCoachScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Route.VirtualSparring.path) {
+                com.unboundapex.octalink.ui.screens.sparring.VirtualSparringScreen(onBack = { navController.popBackStack() })
             }
             composable(Route.Exchange.path) {
                 val exSession by sessionVm.state.collectAsState()

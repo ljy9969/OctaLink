@@ -1,0 +1,104 @@
+package com.unboundapex.octalink.ui.screens.sparring
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+/** 가상 스파링 — 한 경로 안에서 시작 → 플레이(가로 고정) → 끝난 뒤 두려움 점수 → 결과. */
+@Composable
+fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel()) {
+    val activity = LocalContext.current.findActivity()
+    val view = LocalView.current
+    val playing = vm.step == SparringStep.PLAY
+
+    // 플레이 중에만 가로 고정 + 상태·내비게이션 막대 숨김 + 화면 꺼짐 방지. 회전으로 다시 만들어질 때는 되돌리지 않는다.
+    DisposableEffect(playing) {
+        if (playing && activity != null) {
+            if (vm.originalOrientation == null) vm.originalOrientation = activity.requestedOrientation
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            WindowCompat.getInsetsController(activity.window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+            view.keepScreenOn = true
+        }
+        onDispose {
+            if (activity != null && !activity.isChangingConfigurations) {
+                WindowCompat.getInsetsController(activity.window, view).show(WindowInsetsCompat.Type.systemBars())
+                view.keepScreenOn = false
+                vm.originalOrientation?.let { activity.requestedOrientation = it }
+                vm.originalOrientation = null
+            }
+        }
+    }
+
+    // 다른 앱으로 가거나 전화가 오면 멈춘다(회전으로 인한 일시 정지는 제외).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, ev ->
+            if (ev == Lifecycle.Event.ON_PAUSE && activity?.isChangingConfigurations != true) vm.pause()
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+
+    BackHandler(enabled = vm.step != SparringStep.SETUP) {
+        if (vm.step == SparringStep.PLAY) vm.pause() else vm.backToSetup()
+    }
+
+    if (vm.loadFailed) {
+        LoadFailed(onBack)
+        return
+    }
+    when (vm.step) {
+        SparringStep.SETUP -> SparringSetup(vm, onBack)
+        SparringStep.PLAY -> SparringPlay(vm)
+        SparringStep.FEAR_AFTER -> FearAfter(vm)
+        SparringStep.RESULT -> SparringResult(vm, onBack)
+    }
+}
+
+@Composable
+private fun LoadFailed(onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("자료를 불러오지 못했어요", style = MaterialTheme.typography.titleLarge)
+        Text("앱을 다시 설치하거나 업데이트해 주세요.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onBack) { Text("돌아가기") }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var c: Context = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}

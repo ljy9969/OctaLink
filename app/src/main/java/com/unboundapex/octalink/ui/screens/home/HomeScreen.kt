@@ -121,6 +121,7 @@ fun HomeScreen(
     onOpenMyAttendance: () -> Unit = {},
     onOpenAiRoutine: () -> Unit = {},
     onOpenShadowCoach: () -> Unit = {},
+    onOpenVirtualSparring: () -> Unit = {},
     onOpenExchange: () -> Unit = {},
     myCommentsVm: MyCommentsViewModel = viewModel(),
     weeklyAttendanceVm: HomeWeeklyAttendanceViewModel = viewModel(),
@@ -342,6 +343,8 @@ fun HomeScreen(
             }
             // AI 쉐도우 코치 — 온디바이스 실시간 자세 분석. 비용 없어 전 회원 노출.
             item { ShadowCoachCard(onClick = onOpenShadowCoach) }
+            // 가상 스파링 — 화면 속 상대에 엄지 키로 반응(온디바이스, 비용 없음). 비공개 테스트 동안 전 회원 무료.
+            item { VirtualSparringCard(onClick = onOpenVirtualSparring) }
             // 교류전 — 다른 체육관 관원과 결투. 들어온 신청(REQUESTED~일정 당일)이 있으면 배지 노출.
             item { ExchangeCard(incomingCount = incomingDuels, onClick = onOpenExchange) }
             if (todayCurriculum != null && !gymClosedToday) {
@@ -414,6 +417,23 @@ private fun ShadowCoachCard(onClick: () -> Unit) {
         )
         Text(
             "카메라 앞에서 쉐도우 복싱을 하며 AI 코치의 실시간 피드백을 받아보세요.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun VirtualSparringCard(onClick: () -> Unit) {
+    PosseCard(modifier = Modifier.clickable { onClick() }) {
+        Text(
+            "🎯 가상 스파링",
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "화면 속 상대의 움직임을 보고 피하고 반격하며, 상황별 반응을 게임처럼 익혀요.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
