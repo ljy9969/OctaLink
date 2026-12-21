@@ -196,7 +196,11 @@ class SparringViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pause(real: Long = SystemClock.uptimeMillis()) {
-        if (step == SparringStep.PLAY && pausedAt == null && waitingSince == null) pausedAt = real
+        if (step != SparringStep.PLAY || pausedAt != null) return
+        // 시계 대기 중이면 종소리 없이 대기를 풀고(게임 시간은 그대로) 바로 일시정지로 들어간다
+        waitingSince?.let { pausedTotal += real - it }
+        waitingSince = null
+        pausedAt = real
     }
 
     fun resume(real: Long = SystemClock.uptimeMillis()) {

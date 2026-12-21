@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
@@ -100,6 +101,12 @@ private fun StatBar(title: String, rate: Float, weakest: Boolean) {
         ) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(rate.coerceIn(0f, 1f)).background(color))
         }
-        Text("${(rate * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = color)
+        Text(
+            "${(rate * 100).toInt()}%",
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = color,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(48.dp),
+        )
     }
 }

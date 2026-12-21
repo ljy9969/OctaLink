@@ -1,5 +1,6 @@
 package com.unboundapex.octalink.ui.screens.sparring
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,28 +13,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalConfiguration
-import android.content.res.Configuration
-import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.unboundapex.octalink.data.sparring.play.LearnStage
 import com.unboundapex.octalink.data.sparring.script.Choice
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun SparringPlay(vm: SparringViewModel) {
@@ -59,13 +61,20 @@ internal fun SparringPlay(vm: SparringViewModel) {
         OpponentCanvas(ui.pose, ui.glow, ui.glowHand, ui.effects, ui.nowMs, Modifier.fillMaxSize())
         // 글자·버튼·키 패드 층은 카메라 구멍을 피하고, 위의 상대·링 그림은 화면 끝까지 그린다
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
-            Row(Modifier.align(Alignment.TopStart).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 HudChip(ui.topLeft)
                 HudChip("Ⅱ 멈춤", onClick = { vm.pause() })
             }
-            HudChip(ui.topRight, Modifier.align(Alignment.TopEnd).padding(16.dp))
+            // 왼쪽 위 줄(누름 영역 48dp)과 같은 높이 줄의 가운데에 맞춘다
+            Box(Modifier.align(Alignment.TopEnd).padding(16.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                HudChip(ui.topRight)
+            }
             if (ui.learnStage == null) PracticeLayer(ui, vm) else LearnLayer(ui, vm)
-            ui.banner?.let { Banner(it, Modifier.align(Alignment.CenterStart).padding(start = 40.dp, top = 40.dp)) }
+            ui.banner?.let { Banner(it, Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 104.dp).widthIn(max = 320.dp)) }
         }
         if (ui.paused) PausedOverlay(onResume = { vm.resume() }, onQuit = vm::quit)
     }
