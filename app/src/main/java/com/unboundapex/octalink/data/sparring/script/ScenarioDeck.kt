@@ -9,7 +9,7 @@ import com.unboundapex.octalink.data.sparring.script.Action.SLIP_LEFT
 import com.unboundapex.octalink.data.sparring.script.Action.SLIP_RIGHT
 
 /**
- * 첫 상황 8개 — **초안. 정답과 더킹 방향은 코치님 감수가 필요하다**(감수 전에는 테스터에게 열지 않는다).
+ * 첫 상황 8개 — 코치 감수 없이 공개했다(2026-12-22 사장님 결정). 정답·더킹 방향에 이의가 들어오면 여기서 고친다.
  * 오답 보기에는 실제로 흔한 실수를 쓴다(첫 스파링 체크리스트의 "등 돌리지 않기" 등).
  */
 object ScenarioDeck {

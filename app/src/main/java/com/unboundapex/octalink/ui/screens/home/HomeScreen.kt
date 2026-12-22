@@ -123,7 +123,7 @@ fun HomeScreen(
     onOpenShadowCoach: () -> Unit = {},
     onOpenVirtualSparring: () -> Unit = {},
     onOpenExchange: () -> Unit = {},
-    /** 가상 스파링 카드를 보일지 — 코치 감수 전에는 운영진·debug 만(BuildConfig.SPARRING_OPEN). */
+    /** 가상 스파링 카드를 보일지 — BuildConfig.SPARRING_OPEN 이 true 면 전 회원, false 면 운영진·debug 만. */
     showVirtualSparring: Boolean = false,
     myCommentsVm: MyCommentsViewModel = viewModel(),
     weeklyAttendanceVm: HomeWeeklyAttendanceViewModel = viewModel(),
@@ -345,7 +345,7 @@ fun HomeScreen(
             }
             // AI 쉐도우 코치 — 온디바이스 실시간 자세 분석. 비용 없어 전 회원 노출.
             item { ShadowCoachCard(onClick = onOpenShadowCoach) }
-            // 가상 스파링 — 화면 속 상대에 엄지 키로 반응(온디바이스, 비용 없음). 코치 감수 전에는 운영진·debug 만.
+            // 가상 스파링 — 화면 속 상대에 엄지 키로 반응(온디바이스, 비용 없음). 보일지는 showVirtualSparring.
             if (showVirtualSparring) {
                 item { VirtualSparringCard(onClick = onOpenVirtualSparring) }
             }

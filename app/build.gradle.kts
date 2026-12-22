@@ -50,8 +50,9 @@ android {
         // 회원에게 노출하지 않음. 정식 출시 시점에 실제 ad unit ID 로 swap 후 true 로 토글.
         buildConfigField("boolean", "SHOW_ADS", "false")
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
-        // 가상 스파링: 코치 감수 끝나면 true — 그 전에는 운영진·debug 만 보임
-        buildConfigField("boolean", "SPARRING_OPEN", "false")
+        // 가상 스파링 홈 카드를 전 회원에게 보임. 2026-12-22 사장님 결정으로 코치 감수 없이 공개.
+        // 문제가 생기면 false 로 되돌리면 운영진·debug 빌드에만 보인다.
+        buildConfigField("boolean", "SPARRING_OPEN", "true")
     }
 
     signingConfigs {

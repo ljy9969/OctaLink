@@ -278,7 +278,7 @@ fun PosseApp() {
                     onOpenShadowCoach = { navController.navigate(Route.ShadowCoach.path) },
                     onOpenVirtualSparring = { navController.navigate(Route.VirtualSparring.path) },
                     onOpenExchange = { navController.navigate(Route.Exchange.path) },
-                    // 가상 스파링 상황 정답은 코치 감수 전 초안 — 감수 전에는 운영진·debug 빌드에만 카드 노출
+                    // 가상 스파링 — SPARRING_OPEN(지금 true)이면 전 회원, false 로 되돌리면 운영진·debug 빌드에만 카드 노출
                     showVirtualSparring = BuildConfig.SPARRING_OPEN || BuildConfig.DEBUG || session.role.isStaff,
                 )
             }
