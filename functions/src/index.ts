@@ -13,6 +13,8 @@ import {
   interestSummary, searchNearbyGyms, toggleRequester,
 } from "./nearbyGyms";
 import { JwksCache, SetVerifyResult, kakaoUserIdOf, scopesOf, verifySet } from "./kakaoSet";
+import { ALL_GYMS_AUDIENCE, noticeTargets } from "./notice";
+import { attendanceBlockReason } from "./attendance";
 
 // 무료 자료(리드 마그넷) 신청·수신 거부·정리 — docs/promo/squeeze 페이지용.
 export { leadSignup, leadUnsubscribe, leadCleanup, leadBetaInvite } from "./leadFunctions";
@@ -1260,7 +1262,8 @@ export const notifyOnTournamentCreated = onDocumentCreated(
 );
 
 /**
- * 새 공지 — 운영진이 NOTICE 태그로 글 작성 시 모든 APPROVED 회원(작성자 제외)에게.
+ * 새 공지 — 운영진이 NOTICE 태그로 글 작성 시 같은 체육관 APPROVED 회원(작성자 제외)에게.
+ * 전체 공지(gymId "__all__")는 모든 APPROVED 회원에게.
  */
 export const notifyOnNoticeCreated = onDocumentCreated(
   {
@@ -1276,18 +1279,29 @@ export const notifyOnNoticeCreated = onDocumentCreated(
     const body = (data.body as string | undefined) ?? "";
     const snippet = body.length > 80 ? body.slice(0, 80) + "…" : body;
 
-    // 모든 APPROVED 회원 fetch (작성자 제외).
-    const membersSnap = await admin.firestore()
+    const postGymId = (data.gymId as string | undefined) ?? "";
+    const toAll = postGymId === ALL_GYMS_AUDIENCE;
+
+    // 대상 회원 — 전체 공지면 모든 APPROVED, 아니면 같은 체육관 APPROVED 만.
+    let query: admin.firestore.Query = admin.firestore()
       .collection("members")
-      .where("status", "==", "APPROVED")
-      .get();
-    const targetIds = membersSnap.docs
-      .map((d) => d.id)
-      .filter((id) => id !== authorId);
+      .where("status", "==", "APPROVED");
+    if (!toAll) query = query.where("gymId", "==", postGymId);
+    const membersSnap = await query.get();
+    const targetIds = noticeTargets(
+      membersSnap.docs.map((d) => ({
+        id: d.id,
+        gymId: d.get("gymId") as string | undefined,
+      })),
+      postGymId,
+      authorId,
+    );
+    const label = toAll ? "[전체 공지]" : "[공지]";
+    const fallbackTitle = toAll ? "새 전체 공지" : "새 공지";
     await sendNotificationTo(
       targetIds,
       "NEW_NOTICE",
-      titleText.trim().length > 0 ? `[공지] ${titleText}` : "새 공지",
+      titleText.trim().length > 0 ? `${label} ${titleText}` : fallbackTitle,
       snippet,
     );
   },
@@ -1603,6 +1617,7 @@ function withinCheckInWindow(): { ok: boolean; classDate: string; reason?: strin
  *  - 본인 uid 명의로 `members/{uid}/attendance/{classDate}` 생성 (set with admin SDK).
  *  - 서버 시각으로 슬롯 윈도우 검증 → 백도어 (UI 우회) 차단.
  *  - role=MASTER 는 상시 운영 인력이라 체크인 자체가 무의미 → 거부.
+ *  - 시간표가 있는 체육관(팀파시 강남점, attendance.ts)만 — 다른 체육관·체육관 없는 회원 거부.
  *  - 같은 날 재호출은 set() 으로 checkInAt 갱신 (취소 후 재체크인 케이스).
  */
 export const recordAttendance = onCall(
@@ -1626,6 +1641,12 @@ export const recordAttendance = onCall(
     }
     if (member.role === "MASTER") {
       throw new HttpsError("permission-denied", "관장은 상시 운영이라 별도 체크인이 없어요.");
+    }
+    // 시간표는 팀파시 강남점 것뿐 — 다른 체육관·체육관 없는 회원은 기록하지 않는다.
+    const blocked = attendanceBlockReason(member.gymId as string | undefined);
+    if (blocked) {
+      logger.warn("[recordAttendance] no timetable", { uid: maskId(uid) });
+      throw new HttpsError("failed-precondition", blocked);
     }
 
     const window = withinCheckInWindow();

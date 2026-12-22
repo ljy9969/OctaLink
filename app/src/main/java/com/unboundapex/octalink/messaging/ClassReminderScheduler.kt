@@ -24,10 +24,12 @@ import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
 import com.unboundapex.octalink.MainActivity
 import com.unboundapex.octalink.R
+import com.unboundapex.octalink.data.GymInfo
 import com.unboundapex.octalink.data.allWeeklyClassSlots
 import com.unboundapex.octalink.data.classSlotKey
 import com.unboundapex.octalink.data.isClosed
 import com.unboundapex.octalink.data.repo.RepositoryProvider
+import com.unboundapex.octalink.data.schema.MemberDoc
 import com.unboundapex.octalink.data.schema.NotificationType
 import kotlinx.coroutines.flow.first
 import java.time.Duration
@@ -230,8 +232,18 @@ object ClassReminderScheduler {
         val member = runCatching {
             RepositoryProvider.members.observeById(uid).first()
         }.getOrNull()
-        return member?.classReminderSlots.orEmpty().toSet()
+        return classReminderSlotsFor(member)
     }
+}
+
+/**
+ * 알람을 걸 슬롯 키. 앱에 든 수업 시간표는 팀파시 강남점([GymInfo.GYM_ID]) 것뿐이라
+ * 다른 체육관·체육관 없는 회원은 예전에 고른 슬롯이 남아 있어도 빈 셋(알람 없음).
+ * 매일 새벽 재예약([DailyReschedulerWorker])도 이 함수를 거치므로 화면 밖에서도 막힌다.
+ */
+internal fun classReminderSlotsFor(member: MemberDoc?): Set<String> {
+    if (member == null || member.gymId != GymInfo.GYM_ID) return emptySet()
+    return member.classReminderSlots.toSet()
 }
 
 /**

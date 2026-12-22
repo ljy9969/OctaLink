@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  * CommunityScreen 의 카드별로 인스턴스 1개씩 들고 있어도 비용 작음 (펼침 안 된 카드는
  * [observeFor] 호출 안 하니 Firestore listener 도 안 붙음).
  *
- * 카운트 배지([commentCounts]) 는 별도 [PostsViewModel] 에서 collectionGroup 한 번에 처리.
+ * 카운트 배지는 [PostsViewModel.commentCount] 가 글 단위로 처리.
  */
 class PostCommentsViewModel : ViewModel() {
     private val repo = RepositoryProvider.postComments

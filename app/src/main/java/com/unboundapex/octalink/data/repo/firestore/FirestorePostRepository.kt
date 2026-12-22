@@ -6,6 +6,8 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 import com.unboundapex.octalink.data.Belt
 import com.unboundapex.octalink.data.repo.PostRepository
+import com.unboundapex.octalink.data.repo.mergePostFeeds
+import com.unboundapex.octalink.data.schema.ALL_GYMS_AUDIENCE
 import com.unboundapex.octalink.data.schema.Collections
 import com.unboundapex.octalink.data.schema.PostDoc
 import com.unboundapex.octalink.data.schema.PostTag
@@ -13,6 +15,7 @@ import com.unboundapex.octalink.data.schema.PostVisibility
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -27,13 +30,24 @@ class FirestorePostRepository : PostRepository {
     private val db = Firebase.firestore
     private val col = db.collection(Collections.POSTS)
 
-    override fun observeAll(): Flow<List<PostDoc>> = callbackFlow {
+    /** 피드 = 내 체육관 글 + 전체 공지. 두 쿼리를 따로 듣고 합친다(규칙이 각각 gymId 같음으로 증명되게). */
+    override fun observeAll(): Flow<List<PostDoc>> = combine(
+        observeGym(com.unboundapex.octalink.data.SessionGym.gymId ?: "", optional = false),
+        observeGym(ALL_GYMS_AUDIENCE, optional = true),
+    ) { mine, all -> mergePostFeeds(mine, all) }
+
+    /**
+     * gymId 하나의 글 목록. [optional] 이면 오류 때 빈 목록을 한 번 보내고 닫는다 —
+     * 전체 공지 쪽이 실패해도(예: 서버 규칙 배포 전) 내 체육관 피드는 보이게.
+     */
+    private fun observeGym(gymId: String, optional: Boolean): Flow<List<PostDoc>> = callbackFlow {
         val sub = col
-            .whereEqualTo("gymId", com.unboundapex.octalink.data.SessionGym.gymId ?: "")
+            .whereEqualTo("gymId", gymId)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    android.util.Log.e("OctaLink.Posts", "observeAll snapshot error", err)
+                    android.util.Log.e("OctaLink.Posts", "observeAll snapshot error (optional=$optional)", err)
+                    if (optional) trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }
@@ -53,16 +67,19 @@ class FirestorePostRepository : PostRepository {
         imageUrl: String?,
         videoUrl: String?,
         mentionedMemberIds: List<String>,
+        toAllGyms: Boolean,
     ): PostDoc {
         val ref = col.document()
         // 미디어(이미지/영상) + 멘션 조합이면 비공개(승인 대기) — 멘션된 회원 전원 승인 필요.
         // 멘션만 있고 미디어 없으면 일반 PUBLIC (단순 호명, 프라이버시 이슈 없음).
         val hasMedia = imageUrl != null || videoUrl != null
-        val effectiveMentions = mentionedMemberIds.distinct().filter { it != authorId }
+        // 전체 공지는 멘션 없음(다른 체육관 회원끼리 이름이 보이지 않게 — 서버 규칙도 막는다).
+        val effectiveMentions =
+            if (toAllGyms) emptyList() else mentionedMemberIds.distinct().filter { it != authorId }
         val isPending = hasMedia && effectiveMentions.isNotEmpty()
         val data = mapOf(
             "id" to ref.id,
-            "gymId" to (com.unboundapex.octalink.data.SessionGym.gymId ?: ""),
+            "gymId" to if (toAllGyms) ALL_GYMS_AUDIENCE else (com.unboundapex.octalink.data.SessionGym.gymId ?: ""),
             "authorId" to authorId,
             "authorName" to authorName,
             "authorBelt" to authorBelt.name,

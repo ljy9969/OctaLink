@@ -341,7 +341,16 @@ data class PostDoc(
     val pendingApprovalFrom: List<String> = emptyList(),
     /** 거부한 멘션 회원 id — REJECTED 상태 사유 추적. */
     val rejectedBy: List<String> = emptyList(),
-)
+) {
+    /** 전체 공지 — 모든 체육관 회원과 체육관 없이 가입한 회원이 함께 본다. 댓글·멘션 없음. */
+    val isAllGymsNotice: Boolean get() = gymId == ALL_GYMS_AUDIENCE
+}
+
+/**
+ * posts.gymId 가 이 값이면 전체 공지(CREATOR 만 쓴다). 서버 규칙(firestore.rules)·
+ * functions/src/notice.ts 의 ALL_GYMS_AUDIENCE 와 같은 값이어야 한다.
+ */
+const val ALL_GYMS_AUDIENCE = "__all__"
 
 /**
  * 글 한 건에 대한 댓글. `posts/{postId}/comments/{commentId}` 서브컬렉션.

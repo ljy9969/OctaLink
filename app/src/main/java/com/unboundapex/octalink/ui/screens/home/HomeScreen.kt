@@ -135,6 +135,10 @@ fun HomeScreen(
 ) {
     val session by sessionVm.state.collectAsState()
     val memberId = session.member?.id
+    // 체육관 없이 가입한 회원에게는 체육관 단위 카드를 감춘다(남의 체육관 자료가 보이지 않게).
+    val hasGym = session.hasGym
+    // 출석(활성도·주간 출석률)·오늘의 커리큘럼은 앱에 든 팀파시 강남점 시간표·커리큘럼을 쓴다 — 팀파시 회원만.
+    val hasBundledGymContent = session.hasBundledGymContent
     // member id 가 set/변경 될 때 구독 대상 갱신
     LaunchedEffect(memberId) {
         myCommentsVm.observeFor(memberId)
@@ -195,47 +199,84 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PosseCard(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "오늘 체육관 활성도",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (gymActivity.isClosed) {
-                            // 휴무일(일요일/공휴일) — 활성도 수치 대신 "오늘은\n휴무" 노출.
+            // 체육관 단위 카드(활성도·주간 출석률·주간 미션·대진표) — 소속 체육관이 있는 회원만.
+            // 활성도·주간 출석률 줄은 팀파시 시간표 기반 출석이라 팀파시 회원만.
+            if (hasGym) {
+                if (hasBundledGymContent) item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PosseCard(modifier = Modifier.weight(1f)) {
                             Text(
-                                "오늘은\n휴무",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                "오늘 체육관 활성도",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                        } else {
-                            // 활성도 3단계 색 분기 — 시각만으로 오늘 체육관 분위기 인지.
-                            // 저(<30%) = ash gray (한산), 중(30~69%) = amber (보통),
-                            // 고(≥70%) = green (붐빔, 스파링 태그 그린과 동일 톤).
-                            val activityColor = when {
-                                gymActivity.percent >= 70 -> Color(0xFF27AE60)
-                                gymActivity.percent >= 30 -> Color(0xFFFBC02D)
+                            if (gymActivity.isClosed) {
+                                // 휴무일(일요일/공휴일) — 활성도 수치 대신 "오늘은\n휴무" 노출.
+                                Text(
+                                    "오늘은\n휴무",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                // 활성도 3단계 색 분기 — 시각만으로 오늘 체육관 분위기 인지.
+                                // 저(<30%) = ash gray (한산), 중(30~69%) = amber (보통),
+                                // 고(≥70%) = green (붐빔, 스파링 태그 그린과 동일 톤).
+                                val activityColor = when {
+                                    gymActivity.percent >= 70 -> Color(0xFF27AE60)
+                                    gymActivity.percent >= 30 -> Color(0xFFFBC02D)
+                                    else -> Color(0xFF9E9E9E)
+                                }
+                                Text(
+                                    "${gymActivity.percent}%",
+                                    style = MaterialTheme.typography.displayLarge,
+                                    color = activityColor,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text(
+                                    "출석 ${gymActivity.attendCount} / 등록 ${gymActivity.totalMembers}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        PosseCard(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onOpenMyAttendance() }
+                        ) {
+                            Text(
+                                "내 주간 출석률",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            // 본인 주간 출석률 — 활성도와 동일 3단계 색 분기.
+                            val weeklyColor = when {
+                                weeklyPct >= 70 -> Color(0xFF27AE60)
+                                weeklyPct >= 30 -> Color(0xFFFBC02D)
                                 else -> Color(0xFF9E9E9E)
                             }
                             Text(
-                                "${gymActivity.percent}%",
+                                "$weeklyPct%",
                                 style = MaterialTheme.typography.displayLarge,
-                                color = activityColor,
+                                color = weeklyColor,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                "출석 ${gymActivity.attendCount} / 등록 ${gymActivity.totalMembers}",
+                                "$weeklyCapped / $WEEKLY_ATTENDANCE_TARGET 일",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -243,98 +284,65 @@ fun HomeScreen(
                             )
                         }
                     }
-                    PosseCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onOpenMyAttendance() }
-                    ) {
-                        Text(
-                            "내 주간 출석률",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        // 본인 주간 출석률 — 활성도와 동일 3단계 색 분기.
-                        val weeklyColor = when {
-                            weeklyPct >= 70 -> Color(0xFF27AE60)
-                            weeklyPct >= 30 -> Color(0xFFFBC02D)
-                            else -> Color(0xFF9E9E9E)
-                        }
-                        Text(
-                            "$weeklyPct%",
-                            style = MaterialTheme.typography.displayLarge,
-                            color = weeklyColor,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            "$weeklyCapped / $WEEKLY_ATTENDANCE_TARGET 일",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                 }
-            }
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PosseCard(
+                item {
+                    Row(
                         modifier = Modifier
-                            .weight(2f)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            "주간 미션",
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            weeklyMissionText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    PosseCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable { onOpenBracket() }
-                    ) {
-                        Text(
-                            "이번 주\n대진표",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        androidx.compose.foundation.layout.Column(
+                        PosseCard(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                                .weight(2f)
+                                .fillMaxHeight()
                         ) {
-                            androidx.compose.foundation.layout.Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CageIcon(modifier = Modifier.size(32.dp))
-                            }
                             Text(
-                                "→",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                "주간 미션",
+                                style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Text(
+                                weeklyMissionText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        PosseCard(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable { onOpenBracket() }
+                        ) {
+                            Text(
+                                "이번 주\n대진표",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp)
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CageIcon(modifier = Modifier.size(32.dp))
+                                }
+                                Text(
+                                    "→",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 }
@@ -350,8 +358,10 @@ fun HomeScreen(
                 item { VirtualSparringCard(onClick = onOpenVirtualSparring) }
             }
             // 교류전 — 다른 체육관 관원과 결투. 들어온 신청(REQUESTED~일정 당일)이 있으면 배지 노출.
-            item { ExchangeCard(incomingCount = incomingDuels, onClick = onOpenExchange) }
-            if (todayCurriculum != null && !gymClosedToday) {
+            if (hasGym) {
+                item { ExchangeCard(incomingCount = incomingDuels, onClick = onOpenExchange) }
+            }
+            if (hasBundledGymContent && todayCurriculum != null && !gymClosedToday) {
                 item {
                     TodayCurriculumCard(
                         coach = todayCurriculum.coach,
@@ -360,9 +370,11 @@ fun HomeScreen(
                     )
                 }
             }
-            item { TitleMetaCard(sparringMatchItem) }
-            item { TitleMetaCard(oneLineComment) }
-            item { GymInfoCard(onClick = onOpenInfo) }
+            if (hasGym) {
+                item { TitleMetaCard(sparringMatchItem) }
+                item { TitleMetaCard(oneLineComment) }
+                item { GymInfoCard(detailed = hasBundledGymContent, onClick = onOpenInfo) }
+            }
             item { com.unboundapex.octalink.ui.components.AdBanner() }
         }
     }
@@ -530,7 +542,7 @@ internal fun axisLabelKo(key: String): String = when (key.lowercase()) {
 }
 
 @Composable
-private fun GymInfoCard(onClick: () -> Unit) {
+private fun GymInfoCard(detailed: Boolean, onClick: () -> Unit) {
     PosseCard(modifier = Modifier.clickable { onClick() }) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -553,7 +565,8 @@ private fun GymInfoCard(onClick: () -> Unit) {
             androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                 Text("체육관 정보", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "주소 · 전화 · 운영시간 · 소셜",
+                    // 운영시간·전화·소셜은 앱에 든 팀파시 강남점 자료뿐 — 다른 체육관은 등록된 주소·지도만.
+                    if (detailed) "주소 · 전화 · 운영시간 · 소셜" else "주소 · 지도",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

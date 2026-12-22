@@ -161,7 +161,9 @@ fun ProfileSettingsScreen(
                                 "알림 설정",
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            val visiblePrefs = notifPrefs.filterKeys { it != NotificationType.SIGNUP_RESULT }
+                            // 설정 창에 실제로 보이는 종류만 센다(체육관 없는 회원·관장급 여부에 따라 다름).
+                            val shownTypes = visibleNotificationTypes(session.hasGym, session.hasBundledGymContent, session.role.isMaster)
+                            val visiblePrefs = notifPrefs.filterKeys { it in shownTypes }
                             val onCount = visiblePrefs.count { it.value }
                             Text(
                                 "$onCount / ${visiblePrefs.size} 종 켜짐 · 탭하여 변경",
@@ -345,23 +347,8 @@ fun ProfileSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    // 표시 순서 — 사용 빈도/중요도 기준. SIGNUP_RESULT 는 PENDING 단계 전용이라 제외.
-                    // 운영진(MASTER/CREATOR) 전용 알림 2종은 isMaster 일 때만 노출 — 회원에게 무의미.
-                    val baseTypes = listOf(
-                        NotificationType.CLASS_REMINDER,
-                        NotificationType.COMMENT,
-                        NotificationType.SKILL_UPDATED,
-                        NotificationType.TOURNAMENT_DRAWN,
-                        NotificationType.NEW_NOTICE,
-                        NotificationType.NEW_POST_COMMENT,
-                        NotificationType.MENTION,
-                        NotificationType.INQUIRY_ANSWERED,
-                    )
-                    val adminTypes = if (session.role.isMaster) listOf(
-                        NotificationType.NEW_SIGNUP_PENDING,
-                        NotificationType.NEW_SKILL_PROPOSAL,
-                    ) else emptyList()
-                    (baseTypes + adminTypes).forEach { type ->
+                    // 표시 순서·대상은 visibleNotificationTypes — 체육관 없는 회원은 공지·댓글·멘션·문의 답변만.
+                    visibleNotificationTypes(session.hasGym, session.hasBundledGymContent, session.role.isMaster).forEach { type ->
                         if (type == NotificationType.CLASS_REMINDER) {
                             ClassReminderConfigRow(
                                 selectedCount = classReminderSlots.size,

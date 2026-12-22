@@ -33,12 +33,15 @@ class InMemoryPostRepository(
         imageUrl: String?,
         videoUrl: String?,
         mentionedMemberIds: List<String>,
+        toAllGyms: Boolean,
     ): PostDoc {
         val hasMedia = imageUrl != null || videoUrl != null
-        val effectiveMentions = mentionedMemberIds.distinct().filter { it != authorId }
+        val effectiveMentions =
+            if (toAllGyms) emptyList() else mentionedMemberIds.distinct().filter { it != authorId }
         val isPending = hasMedia && effectiveMentions.isNotEmpty()
         val doc = PostDoc(
             id = UUID.randomUUID().toString(),
+            gymId = if (toAllGyms) com.unboundapex.octalink.data.schema.ALL_GYMS_AUDIENCE else "",
             authorId = authorId,
             authorName = authorName,
             authorBelt = authorBelt,

@@ -220,8 +220,9 @@ fun ProfileScreen(
                     }
                 }
             }
-            item {
-                // 토너먼트 전적 — 완료된 토너먼트(`finishedAt != null`) 누적. 탭하면 히스토리 진입.
+            // 토너먼트 전적 — 관내 토너먼트라 소속 체육관이 있는 회원만(체육관 없이 가입하면 참가할 대회가 없다).
+            if (session.hasGym) item {
+                // 완료된 토너먼트(`finishedAt != null`) 누적. 탭하면 히스토리 진입.
                 PosseCard(modifier = Modifier.clickable { onOpenTournamentHistory() }) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -277,7 +278,8 @@ fun ProfileScreen(
                     }
                 }
             }
-            item {
+            // 관장님 한 줄 코멘트 — 소속 체육관이 있는 회원만(체육관 없이 가입하면 줄 관장님이 없다).
+            if (session.hasGym) item {
                 // 최신순 — classDate 내림차순, 같은 날짜면 createdAt 내림차순(나중에 입력된 것 위로).
                 // 코멘트가 누적되면 화면이 길어져, 카드엔 최신 1건만 노출하고 나머지는 [더보기] 모달.
                 val sortedComments = remember(coachComments) {

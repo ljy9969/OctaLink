@@ -34,6 +34,10 @@ import com.unboundapex.octalink.data.weeklyPlan
 import com.unboundapex.octalink.ui.components.PosseCard
 import com.unboundapex.octalink.ui.components.PosseScreen
 
+/**
+ * 팀파시 강남점 회원의 체육관 정보 화면 — 앱에 든 [GymInfo]·[weeklyPlan] 을 그대로 보여 준다.
+ * 다른 체육관 회원은 [OtherGymInfoScreen](등록된 주소·지도만)으로 간다.
+ */
 @Composable
 fun InfoScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -188,7 +192,7 @@ fun InfoScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun InfoRow(
+internal fun InfoRow(
     icon: ImageVector,
     primary: String,
     secondary: String,

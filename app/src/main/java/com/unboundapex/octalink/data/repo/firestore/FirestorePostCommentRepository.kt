@@ -16,8 +16,8 @@ import kotlinx.coroutines.tasks.await
 /**
  * Firestore 기반 [PostCommentRepository].
  *
- * 경로: `posts/{postId}/comments/{commentId}` 서브컬렉션.
- * 카운트 집계는 collectionGroup("comments") 한 listener 로 전 글 한꺼번에 (postId 별로 그룹핑).
+ * 경로: `posts/{postId}/postComments/{commentId}` 서브컬렉션.
+ * 댓글 수도 글 단위 listener — collectionGroup 은 쓰지 않는다(규칙에서 닫힘).
  */
 class FirestorePostCommentRepository : PostCommentRepository {
     private val db = Firebase.firestore
@@ -39,23 +39,16 @@ class FirestorePostCommentRepository : PostCommentRepository {
         awaitClose { sub.remove() }
     }
 
-    override fun observeCommentCounts(): Flow<Map<String, Int>> = callbackFlow {
-        // collectionGroup 으로 전 댓글 doc 을 가져와서 postId 별로 카운트.
-        // 글 수가 적은 도장 커뮤니티 가정 — 댓글 총수 ~수백건 수준이면 무리 없음.
-        // 향후 폭증 시 각 글마다 댓글 카운트 필드를 doc 에 캐싱하는 방향으로 전환.
-        val sub = db.collectionGroup(Collections.POST_COMMENTS)
+    override fun observeCommentCount(postId: String): Flow<Int> = callbackFlow {
+        // 펼친 댓글 목록(observeForPost)과 같은 경로라 SDK 캐시를 함께 쓴다.
+        val sub = commentsCol(postId)
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    android.util.Log.e("OctaLink.PostComments", "observeCommentCounts error", err)
+                    android.util.Log.e("OctaLink.PostComments", "observeCommentCount error postId=$postId", err)
                     close()
                     return@addSnapshotListener
                 }
-                val counts = snap?.documents
-                    ?.mapNotNull { it.getString("postId") }
-                    ?.groupingBy { it }
-                    ?.eachCount()
-                    .orEmpty()
-                trySend(counts)
+                trySend(snap?.size() ?: 0)
             }
         awaitClose { sub.remove() }
     }

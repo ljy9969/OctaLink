@@ -116,6 +116,16 @@ sealed class Route(val path: String, val label: String, val icon: ImageVector) {
 private val baseTabs = listOf(Route.Home, Route.Curriculum, Route.Attendance, Route.Community, Route.Profile)
 
 /**
+ * 체육관 단위 화면의 문지기. [allowed] 가 거짓이면 그리지 않고 [onDenied](홈으로 돌아가기)를 한 번 부른다.
+ * - 체육관 정보·대진표·토너먼트 히스토리: 소속 체육관이 있으면([SessionState.hasGym]) 연다(내용이 체육관별로 갈림).
+ * - 출석·커리큘럼·내 출석 기록: 앱에 든 팀파시 시간표를 쓰므로 팀파시 회원만([SessionState.hasBundledGymContent]).
+ */
+@Composable
+private fun GymOnly(allowed: Boolean, onDenied: () -> Unit, content: @Composable () -> Unit) {
+    if (allowed) content() else LaunchedEffect(Unit) { onDenied() }
+}
+
+/**
  * 로그인·가입·승인 대기·탈퇴·거부 안내 화면의 틀. 이 화면들은 아래 메인 Scaffold 밖에서 그려지는데
  * MainActivity 가 enableEdgeToEdge() 라, 감싸지 않으면 제목이 상태 표시줄 밑으로 들어가 겹친다.
  * 상태 표시줄·내비게이션 바·노치·키보드만큼 안쪽으로 들이고, 그 가장자리는 화면 바탕색으로 칠한다.
@@ -195,6 +205,7 @@ fun PosseApp() {
     }
 
     // 로그인 직후 1회 — 오늘 남은 수업의 CLASS_REMINDER 스케줄. prefs OFF 면 내부에서 skip.
+    // 팀파시 강남점 회원이 아니면 내부에서 예전 알람만 지우고 새로 걸지 않는다(classReminderSlotsFor).
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(session.member?.id) {
         val mid = session.member?.id ?: return@LaunchedEffect
@@ -217,8 +228,17 @@ fun PosseApp() {
         }
     }
 
+    // 커리큘럼·출석 탭은 앱에 든 팀파시 강남점 시간표·커리큘럼을 쓴다 — 팀파시 회원에게만 보인다
+    // (다른 체육관·체육관 없이 가입한 회원에게 남의 체육관 자료가 보이지 않게).
+    val memberTabs = if (session.hasBundledGymContent) {
+        baseTabs
+    } else {
+        baseTabs - setOf(Route.Curriculum, Route.Attendance)
+    }
     // 운영진(COACH+) 이상은 "운영" 탭이 Profile 뒤에 추가됨. 회원은 안 보임.
-    val tabs = if (session.role.isStaff) baseTabs + Route.Admin else baseTabs
+    val tabs = if (session.role.isStaff) memberTabs + Route.Admin else memberTabs
+    // 체육관 단위 화면 입구는 체육관 없는 회원에게 감춰 두지만, 어쩌다 들어와도 홈으로 돌려보낸다.
+    val backToHome: () -> Unit = { navController.popBackStack(Route.Home.path, inclusive = false) }
 
     Scaffold(
         bottomBar = {
@@ -283,10 +303,12 @@ fun PosseApp() {
                 )
             }
             composable(Route.MyAttendance.path) {
-                MyAttendanceHistoryScreen(
-                    onBack = { navController.popBackStack() },
-                    sessionVm = sessionVm,
-                )
+                GymOnly(session.hasBundledGymContent, backToHome) {
+                    MyAttendanceHistoryScreen(
+                        onBack = { navController.popBackStack() },
+                        sessionVm = sessionVm,
+                    )
+                }
             }
             composable(Route.AiRoutine.path) {
                 WeeklyRoutineScreen(sessionVm = sessionVm)
@@ -325,12 +347,16 @@ fun PosseApp() {
                     )
                 }
             }
-            composable(Route.Curriculum.path) { CurriculumScreen() }
+            composable(Route.Curriculum.path) {
+                GymOnly(session.hasBundledGymContent, backToHome) { CurriculumScreen() }
+            }
             composable(Route.Attendance.path) {
-                AttendanceScreen(
-                    sessionVm = sessionVm,
-                    onOpenReview = { navController.navigate(Route.AttendanceReview.path) },
-                )
+                GymOnly(session.hasBundledGymContent, backToHome) {
+                    AttendanceScreen(
+                        sessionVm = sessionVm,
+                        onOpenReview = { navController.navigate(Route.AttendanceReview.path) },
+                    )
+                }
             }
             composable(Route.AttendanceReview.path) {
                 AttendanceReviewScreen(onBack = { navController.popBackStack() })
@@ -367,7 +393,16 @@ fun PosseApp() {
                 )
             }
             composable(Route.Info.path) {
-                InfoScreen(onBack = { navController.popBackStack() })
+                GymOnly(session.hasGym, backToHome) {
+                    // 앱에 든 운영 시간·연락처는 팀파시 강남점 것 — 다른 체육관은 등록된 주소·지도만.
+                    if (session.hasBundledGymContent) {
+                        InfoScreen(onBack = { navController.popBackStack() })
+                    } else {
+                        com.unboundapex.octalink.ui.screens.info.OtherGymInfoScreen(
+                            gymId = session.member?.gymId.orEmpty(),
+                        )
+                    }
+                }
             }
             composable(Route.Admin.path) {
                 AdminScreen(
@@ -398,13 +433,15 @@ fun PosseApp() {
                 // 회원 진입(Home → 이번 주 대진표): 결과 조회만, 새 추첨/초기화 칩 없음.
                 // active 토너먼트 자동 선택 — 명시 override 해제.
                 LaunchedEffect(Unit) { tournamentVm.selectTournament(null) }
-                BracketScreen(
-                    tournamentVm = tournamentVm,
-                    onBack = { navController.popBackStack() },
-                    onOpenDraw = { /* member 모드에서는 호출되지 않음 */ },
-                    onOpenHistory = { navController.navigate(Route.TournamentHistory.path) },
-                    canManage = false,
-                )
+                GymOnly(session.hasGym, backToHome) {
+                    BracketScreen(
+                        tournamentVm = tournamentVm,
+                        onBack = { navController.popBackStack() },
+                        onOpenDraw = { /* member 모드에서는 호출되지 않음 */ },
+                        onOpenHistory = { navController.navigate(Route.TournamentHistory.path) },
+                        canManage = false,
+                    )
+                }
             }
             composable(Route.BracketAdmin.path) {
                 // 운영진 진입(Admin → 토너먼트 추첨/대진 관리): 새 추첨/초기화 칩 + BracketDrawScreen 진입 가능.
@@ -418,13 +455,15 @@ fun PosseApp() {
                 )
             }
             composable(Route.TournamentHistory.path) {
-                TournamentHistoryScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenTournament = { id ->
-                        navController.navigate(Route.BracketView.pathFor(id))
-                    },
-                    sessionVm = sessionVm,
-                )
+                GymOnly(session.hasGym, backToHome) {
+                    TournamentHistoryScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenTournament = { id ->
+                            navController.navigate(Route.BracketView.pathFor(id))
+                        },
+                        sessionVm = sessionVm,
+                    )
+                }
             }
             composable(
                 route = Route.BracketView.path,

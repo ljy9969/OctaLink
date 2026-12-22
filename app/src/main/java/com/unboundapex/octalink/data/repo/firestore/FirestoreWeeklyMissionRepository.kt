@@ -17,26 +17,33 @@ import java.time.Instant
 
 /**
  * Firestore 기반 [WeeklyMissionRepository].
- * 경로: `gymSettings/weeklyMission` — 싱글톤 doc.
+ * 경로: `gyms/{gymId}/settings/weeklyMission` — 체육관마다 doc 하나.
  *
- * 미설정 상태(doc 없음) 도 정상 — observe 가 null 방출 → UI placeholder.
+ * 미설정 상태(doc 없음)·체육관 없는 회원도 정상 — observe 가 null 방출 → UI placeholder.
  */
 class FirestoreWeeklyMissionRepository : WeeklyMissionRepository {
     private val db = Firebase.firestore
 
     /**
-     * 체육관별 주간 미션 doc 참조를 호출 시점의 [SessionGym.gymId] 로 구성.
-     * gymId 가 설정돼 있으면 `gyms/{gymId}/settings/weeklyMission`, 비어 있으면(마이그레이션 전)
-     * 기존 전역 경로 `gymSettings/weeklyMission` 로 폴백해 현재 동작을 보존한다.
+     * 체육관별 주간 미션 doc 참조 `gyms/{gymId}/settings/weeklyMission` — 호출 시점의 [SessionGym.gymId].
+     * gymId 가 비어 있으면(체육관 없이 가입한 회원) null. 예전에는 옛 전역 경로 `gymSettings/weeklyMission`
+     * 으로 넘어갔는데, 그 자료가 팀파시 강남점 미션이라 체육관 없는 회원에게 남의 체육관 미션이 보였다.
+     * 기존 회원은 2026-08 에 gymId 를 모두 채웠으므로 전역 경로는 더 쓰지 않는다.
      */
     private fun ref() = SessionGym.gymId?.takeIf { it.isNotBlank() }?.let { gid ->
         db.collection(Collections.GYMS).document(gid)
             .collection(Collections.GYM_SETTINGS_SUB)
             .document(Collections.WEEKLY_MISSION_DOC_ID)
-    } ?: db.collection(Collections.GYM_SETTINGS).document(Collections.WEEKLY_MISSION_DOC_ID)
+    }
 
     override fun observe(): Flow<WeeklyMissionDoc?> = callbackFlow {
-        val sub = ref().addSnapshotListener { snap, err ->
+        val ref = ref()
+        if (ref == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+        val sub = ref.addSnapshotListener { snap, err ->
             if (err != null) {
                 android.util.Log.e("OctaLink.WeeklyMission", "observe error", err)
                 close()
@@ -54,7 +61,8 @@ class FirestoreWeeklyMissionRepository : WeeklyMissionRepository {
             "updatedByName" to byMemberName,
         )
         // upsert. 첫 호출 시 doc 생성, 이후 호출은 동일 doc 갱신.
-        ref().set(data).await()
+        val ref = ref() ?: error("소속 체육관이 없어 주간 미션을 저장할 수 없어요")
+        ref.set(data).await()
     }
 }
 

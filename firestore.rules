@@ -334,25 +334,42 @@ service cloud.firestore {
 
     // ════════════════════════════════════════════════════════
     // posts — 커뮤니티 글 (NOTICE/RECORD/TIP/QUESTION)
+    // gymId 는 작성자 체육관. 단 gymId == '__all__' 은 "전체 공지"(CREATOR 만, NOTICE 만) —
+    // 모든 체육관 회원과 체육관 없이 가입한 회원(gymId "")이 함께 본다.
     // ════════════════════════════════════════════════════════
     match /posts/{postId} {
-      // 읽기 — visibility 기반 접근 제어:
+      /** 내가 볼 수 있는 묶음의 글인지 — 같은 체육관 글이거나 전체 공지. */
+      function inMyFeed() {
+        return isApproved()
+          && (resource.data.gymId == callerGym() || resource.data.gymId == '__all__');
+      }
+
+      // 읽기 — 같은 체육관 글 + 전체 공지, 그 안에서 visibility 기반 접근 제어:
       //   PUBLIC: 모든 APPROVED 회원
       //   PENDING_APPROVAL: 작성자 본인 + 멘션된 회원만
       //   REJECTED: 작성자 본인 + 멘션된 회원만 (정리/재게시 결정 위해)
       //   (기존 doc 호환: visibility 필드 없으면 PUBLIC 으로 간주)
-      allow read: if sameGymDoc() && (
+      allow read: if inMyFeed() && (
         !('visibility' in resource.data)
         || resource.data.visibility == 'PUBLIC'
         || resource.data.authorId == request.auth.uid
         || request.auth.uid in resource.data.get('mentionedMemberIds', [])
       );
 
-      // 작성: 모든 APPROVED. NOTICE 태그는 운영진만. authorId 위조 차단. gymId 는 본인 체육관.
+      // 작성: 모든 APPROVED. NOTICE 태그는 운영진만. authorId 위조 차단. gymId 는 본인 체육관,
+      // 또는 CREATOR 가 쓰는 전체 공지('__all__' + NOTICE + 멘션 없음).
       // 미디어+멘션 조합 → PENDING_APPROVAL 초기 상태로 작성됨 (클라가 set).
       allow create: if isApproved()
         && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.gymId == callerGym()
+        && (
+          request.resource.data.gymId == callerGym()
+          || (
+            request.resource.data.gymId == '__all__'
+            && isCreator()
+            && request.resource.data.tag == 'NOTICE'
+            && request.resource.data.get('mentionedMemberIds', []).size() == 0
+          )
+        )
         && (request.resource.data.tag != 'NOTICE' || isStaff());
 
       // 수정 — 세 케이스:
@@ -362,11 +379,13 @@ service cloud.firestore {
       //   (c) 멘션 승인/거부 (visibility / pendingApprovalFrom / rejectedBy 만 변경):
       //       멘션된 회원이 본인 id 를 pendingApprovalFrom 에서 제거 또는 rejectedBy 에 추가.
       //       서버측 정밀 검증은 향후 Cloud Function 으로 강화 가능.
+      //   (a)·(c) 는 내 묶음(같은 체육관·전체 공지) 글에만. (b) 는 gymId 도 바꿀 수 없다
+      //   (글을 다른 체육관이나 전체 공지로 옮기지 못하게).
       allow update: if (
-        isApproved()
+        inMyFeed()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
       ) || (
-        isApproved()
+        inMyFeed()
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['visibility', 'pendingApprovalFrom', 'rejectedBy'])
         && request.auth.uid in resource.data.get('mentionedMemberIds', [])
@@ -374,56 +393,79 @@ service cloud.firestore {
         resource.data.authorId == request.auth.uid
         && request.resource.data.authorId == resource.data.authorId
         && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.gymId == resource.data.gymId
         && (request.resource.data.tag != 'NOTICE' || isStaff())
       );
 
-      // 삭제: 본인 글 + 관장급(MASTER/CREATOR) 모더레이션. 코치는 제외 (모더레이션 권한 분리).
+      // 삭제: 본인 글 + 같은 체육관 관장급(MASTER/CREATOR) 모더레이션 + CREATOR(전 체육관 운영).
+      // 코치는 제외 (모더레이션 권한 분리). 다른 체육관 관장은 지울 수 없다.
       allow delete: if isApproved()
-        && (resource.data.authorId == request.auth.uid || isMaster());
+        && (
+          resource.data.authorId == request.auth.uid
+          || (isMaster() && resource.data.gymId == callerGym())
+          || isCreator()
+        );
 
       // ─────────────────────────────────────
       // posts/{postId}/postComments/{commentId} — 글 댓글
       // 이름이 postComments 인 이유: members/{uid}/comments 와 collectionGroup 충돌 회피.
       // 권한 정책은 부모 글(posts)과 동일:
-      //   read: 모든 APPROVED. create: APPROVED + authorId 위조 차단.
+      //   read: 부모 글이 내 체육관 글인 APPROVED (2026-12-22 — 다른 체육관 댓글 본문이 읽히던 구멍).
+      //   create: APPROVED + authorId 위조 차단 + 부모 글이 내 체육관 글
+      //         (전체 공지('__all__')에는 댓글을 달 수 없다 — 다른 체육관 회원끼리 이름이 보이지 않게).
       //   update: 작성자 본인만 (운영진도 남의 댓글 본문 못 바꿈).
       //   delete: 작성자 + 관장급(MASTER/CREATOR) 모더레이션. 코치 제외.
       // ─────────────────────────────────────
       match /postComments/{commentId} {
-        allow read: if isApproved();
+        /** 부모 글이 내 체육관 글인지 — 다른 체육관 글의 댓글은 읽기·쓰기·좋아요·모더레이션 모두 못 한다. */
+        function parentInMyGym() {
+          return get(/databases/$(database)/documents/posts/$(postId)).data.gymId == callerGym();
+        }
+
+        // 목록 조회도 postId 가 경로에 고정돼 있어 위 get() 이 그대로 통한다.
+        allow read: if isApproved() && parentInMyGym();
 
         allow create: if isApproved()
           && request.resource.data.authorId == request.auth.uid
-          && request.resource.data.postId == postId;
+          && request.resource.data.postId == postId
+          && parentInMyGym();
 
-        // (a) 좋아요 토글: 모든 APPROVED 가 likedBy 만 변경.
+        // (a) 좋아요 토글: 같은 체육관 APPROVED 가 likedBy 만 변경.
         // (b) 본인 본문 편집: 작성자만, body/updatedAt 만 변경.
         allow update: if (
           isApproved()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
+          && parentInMyGym()
         ) || (
           resource.data.authorId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['body', 'updatedAt'])
         );
 
+        // 삭제: 작성자 + 같은 체육관 관장급 모더레이션 + CREATOR(전 체육관 운영).
         allow delete: if isApproved()
-          && (resource.data.authorId == request.auth.uid || isMaster());
+          && (
+            resource.data.authorId == request.auth.uid
+            || (isMaster() && parentInMyGym())
+            || isCreator()
+          );
       }
     }
 
-    // collectionGroup("postComments") — 카드 목록의 댓글 카운트 배지 집계용.
-    // 모든 APPROVED 회원이 전 글의 댓글 카운트를 보는 게 의도된 노출.
+    // collectionGroup("postComments") 읽기 — 2026-12-22 닫음. 전 체육관 댓글 본문이 한꺼번에 읽혔다.
+    // 앱(0.9.9~)은 댓글 수를 글 단위로 센다. 그 전 앱은 댓글 수 배지만 안 보인다(댓글 목록은 정상).
+    // (규칙이 없으면 거부되지만, 실수로 다시 열지 않게 명시한다.)
     match /{path=**}/postComments/{commentId} {
-      allow read: if isApproved();
+      allow read: if false;
     }
 
     // ════════════════════════════════════════════════════════
     // gymSettings — 도장 전역 설정 (주간 미션 등 singleton doc)
     // ════════════════════════════════════════════════════════
+    // 2026-12-22 닫음: 체육관별 경로(gyms/{gymId}/settings)로 옮긴 뒤 남은 팀파시 강남점 옛 미션이
+    // 체육관 없이 가입한 회원(0.9.7 앱이 빈 gymId 일 때 여기로 넘어옴)에게 보이던 문제. 앱은 더 쓰지 않는다.
     match /gymSettings/{settingId} {
-      allow read: if isApproved();       // 회원 누구나 (홈 카드에 노출)
-      allow write: if isStaff();         // 운영진만 작성/수정
+      allow read, write: if false;
     }
 
     // ════════════════════════════════════════════════════════

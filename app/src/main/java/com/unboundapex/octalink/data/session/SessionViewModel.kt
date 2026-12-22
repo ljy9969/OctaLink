@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.unboundapex.octalink.data.Belt
+import com.unboundapex.octalink.data.GymInfo
 import com.unboundapex.octalink.data.WeightClass
 import com.unboundapex.octalink.data.avatarFor
 import com.unboundapex.octalink.data.repo.KakaoIdentity
@@ -54,6 +55,19 @@ data class SessionState(
     } ?: "m_light"
     val role: Role get() = member?.role ?: Role.MEMBER
     val status: MembershipStatus get() = member?.status ?: MembershipStatus.PENDING
+
+    /**
+     * 소속 체육관이 있는 회원인지. 체육관 없이 가입하면 gymId 가 "" 다(서버 AUTO_APPROVE_NO_GYM).
+     * 기존 회원은 2026-08 에 전부 gymId 를 채웠으므로 빈 값 = 체육관 없이 가입한 회원.
+     * 없으면 체육관 단위 화면(출석·커리큘럼·체육관 정보·주간 미션·대진표·교류전·코멘트)을 감춘다.
+     */
+    val hasGym: Boolean get() = member?.gymId?.isNotBlank() == true
+
+    /**
+     * 앱에 들어 있는 시간표·커리큘럼·출석 창·수업 리마인더([GymInfo])가 내 체육관 것인지. 지금은 팀파시 강남점만.
+     * 다른 체육관 회원에게 남의 체육관 시간표·커리큘럼이 보이지 않게 이 값으로 가린다.
+     */
+    val hasBundledGymContent: Boolean get() = member?.gymId == GymInfo.GYM_ID
 }
 
 class SessionViewModel : ViewModel() {

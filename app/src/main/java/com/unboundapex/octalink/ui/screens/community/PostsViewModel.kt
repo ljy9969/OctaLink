@@ -11,11 +11,13 @@ import com.unboundapex.octalink.data.repo.RepositoryProvider
 import com.unboundapex.octalink.data.schema.PostDoc
 import com.unboundapex.octalink.data.schema.PostTag
 import com.unboundapex.octalink.data.schema.PostVisibility
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -92,13 +94,19 @@ class PostsViewModel : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Map<postId, 댓글 수> — 카드의 "댓글 N" 배지. 모든 글 댓글 한 listener 로 집계. */
-    val commentCounts: StateFlow<Map<String, Int>> = postComments.observeCommentCounts()
-        .catch { e ->
-            android.util.Log.e("OctaLink.Posts", "commentCounts flow error", e)
-            emit(emptyMap())
+    /**
+     * 글 한 건의 댓글 수 — 카드의 "댓글 N" 배지. 카드가 화면에 있을 때만 구독(LazyColumn).
+     * 전체 공지는 댓글이 없으니 구독하지 않는다.
+     */
+    fun commentCount(post: PostDoc): Flow<Int> =
+        if (post.isAllGymsNotice) {
+            flowOf(0)
+        } else {
+            postComments.observeCommentCount(post.id).catch { e ->
+                android.util.Log.e("OctaLink.Posts", "commentCount flow error", e)
+                emit(0)
+            }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _writeState = MutableStateFlow<WriteState>(WriteState.Idle)
     val writeState: StateFlow<WriteState> = _writeState.asStateFlow()
@@ -122,6 +130,8 @@ class PostsViewModel : ViewModel() {
         imageUri: Uri?,
         videoUri: Uri? = null,
         mentionedMemberIds: List<String> = emptyList(),
+        /** 전체 공지(CREATOR 전용) — 모든 체육관·체육관 없는 회원 대상. */
+        toAllGyms: Boolean = false,
     ) {
         if (title.isBlank()) {
             _writeState.value = WriteState.Error("제목을 입력하세요.")
@@ -177,6 +187,7 @@ class PostsViewModel : ViewModel() {
                     imageUrl = imageUrl,
                     videoUrl = videoUrl,
                     mentionedMemberIds = mentionedMemberIds,
+                    toAllGyms = toAllGyms,
                 )
             }.onSuccess {
                 _writeState.value = WriteState.Done

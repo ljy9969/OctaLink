@@ -69,6 +69,7 @@ import com.unboundapex.octalink.data.Belt
 import com.unboundapex.octalink.data.schema.PostCommentDoc
 import com.unboundapex.octalink.data.schema.PostDoc
 import com.unboundapex.octalink.data.schema.PostTag
+import com.unboundapex.octalink.data.schema.isCreator
 import com.unboundapex.octalink.data.schema.isMaster
 import com.unboundapex.octalink.data.schema.isStaff
 import com.unboundapex.octalink.data.session.SessionViewModel
@@ -90,11 +91,12 @@ fun CommunityScreen(
     val myId = session.member?.id
     val posts by remember(myId) { postsVm.sortedPostsFor(myId) }
         .collectAsState(initial = emptyList())
-    val commentCounts by postsVm.commentCounts.collectAsState()
     val approvedMembers by postsVm.approvedMembers.collectAsState()
     val writeState by postsVm.writeState.collectAsState()
     val context = LocalContext.current
     var dialogTag by remember { mutableStateOf<PostTag?>(null) }
+    // 전체 공지 작성 중인지 — CREATOR 의 "+ 전체 공지" 단추로만 켜진다.
+    var dialogToAll by remember { mutableStateOf(false) }
     var editingPost by remember { mutableStateOf<PostDoc?>(null) }
     // 펼친 글의 id 셋 — 스크롤 후 다시 보여도 상태 유지. 동시에 여러 글 펼치기 허용.
     var expandedPostIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -120,7 +122,17 @@ fun CommunityScreen(
                             ComposeAction(
                                 label = "+ 공지 작성",
                                 modifier = Modifier.weight(1f),
-                                onClick = { dialogTag = PostTag.NOTICE },
+                                onClick = { dialogToAll = false; dialogTag = PostTag.NOTICE },
+                                bg = MaterialTheme.colorScheme.primary,
+                                fg = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                        // 전체 공지 — 모든 체육관 회원 + 체육관 없이 가입한 회원 대상. CREATOR 전용.
+                        if (session.role.isCreator) {
+                            ComposeAction(
+                                label = "+ 전체 공지",
+                                modifier = Modifier.weight(1f),
+                                onClick = { dialogToAll = true; dialogTag = PostTag.NOTICE },
                                 bg = MaterialTheme.colorScheme.primary,
                                 fg = MaterialTheme.colorScheme.onPrimary,
                             )
@@ -134,15 +146,20 @@ fun CommunityScreen(
                 val isAuthor = session.member?.id == p.authorId
                 val isExpanded = p.id in expandedPostIds
                 val meMentioned = myId != null && myId in p.mentionedMemberIds
+                // 댓글 수 — 이 카드가 화면에 있는 동안만 이 글의 댓글을 구독한다.
+                val commentCount by remember(p.id) { postsVm.commentCount(p) }
+                    .collectAsState(initial = 0)
                 PostCard(
                     post = p,
                     myMemberId = session.member?.id,
                     myMemberName = session.member?.name,
                     myMemberBelt = session.member?.belt,
-                    commentCount = commentCounts[p.id] ?: 0,
+                    commentCount = commentCount,
                     isExpanded = isExpanded,
                     canEdit = isAuthor,
-                    canDelete = isAuthor || session.role.isMaster,
+                    // 서버 규칙과 같게: 남의 글은 같은 체육관 관장급만, 전체 공지는 작성자·CREATOR 만.
+                    canDelete = isAuthor || session.role.isCreator ||
+                        (session.role.isMaster && !p.isAllGymsNotice),
                     canModerateComments = session.role.isMaster,
                     canApproveMention = meMentioned && myId in p.pendingApprovalFrom,
                     onToggleLike = {
@@ -171,6 +188,7 @@ fun CommunityScreen(
         WritePostDialog(
             initialTag = effectiveTag,
             isStaff = session.role.isStaff,
+            toAllGyms = editingPost?.isAllGymsNotice ?: dialogToAll,
             writeState = writeState,
             approvedMembers = approvedMembers,
             myMemberId = myId,
@@ -198,11 +216,13 @@ fun CommunityScreen(
                         imageUri = imageUri,
                         videoUri = videoUri,
                         mentionedMemberIds = mentions,
+                        toAllGyms = dialogToAll,
                     )
                 }
             },
             onDismiss = {
                 dialogTag = null
+                dialogToAll = false
                 editingPost = null
                 postsVm.resetWriteState()
             },
@@ -213,6 +233,7 @@ fun CommunityScreen(
         LaunchedEffect(writeState) {
             if (writeState is WriteState.Done) {
                 dialogTag = null
+                dialogToAll = false
                 editingPost = null
                 postsVm.resetWriteState()
             }
@@ -378,7 +399,7 @@ private fun PostCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TagBadge(post.tag)
+            TagBadge(post.tag, allGyms = post.isAllGymsNotice)
             Spacer(Modifier.weight(1f))
             Text(
                 postTimestamp(post.createdAt),
@@ -543,7 +564,8 @@ private fun PostCard(
             val hasComments = commentCount > 0
             val commentColor = if (hasComments) Color(0xFF1E88E5)
             else MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
+            // 전체 공지는 댓글 없음 — 다른 체육관 회원끼리 이름이 보이지 않게(서버 규칙도 막는다).
+            if (!post.isAllGymsNotice) Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
@@ -605,7 +627,7 @@ private fun PostCard(
             }
         }
         // 펼친 상태 — 카드 하단에 댓글 섹션 (입력 + 리스트). 접힌 카드는 listener 안 붙음.
-        if (isExpanded) {
+        if (isExpanded && !post.isAllGymsNotice) {
             Spacer(Modifier.height(12.dp))
             PostCommentSection(
                 postId = post.id,
@@ -1194,6 +1216,8 @@ private suspend fun shareImageToApp(
 private fun WritePostDialog(
     initialTag: PostTag,
     isStaff: Boolean,
+    /** 전체 공지 작성·수정 — 제목 바꾸고 멘션 숨김, 대상 안내 한 줄. */
+    toAllGyms: Boolean = false,
     writeState: WriteState,
     /** 멘션 picker 후보 — APPROVED 회원. 작성 모드에서만 사용. */
     approvedMembers: List<com.unboundapex.octalink.data.schema.MemberDoc> = emptyList(),
@@ -1264,6 +1288,8 @@ private fun WritePostDialog(
         onDismissRequest = { if (!isUploading) onDismiss() },
         title = {
             val titleText = when {
+                toAllGyms && isEdit -> "전체 공지 수정"
+                toAllGyms -> "전체 공지 작성"
                 isEdit && tag == PostTag.NOTICE -> "공지 수정"
                 isEdit -> "글 수정"
                 initialTag == PostTag.NOTICE -> "공지 작성"
@@ -1297,6 +1323,14 @@ private fun WritePostDialog(
                             onClick = { tag = t },
                         )
                     }
+                }
+                if (toAllGyms) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "모든 체육관 회원과 체육관 없이 가입한 회원에게 보이고 알림이 가요. 댓글과 멘션은 쓸 수 없어요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -1374,7 +1408,8 @@ private fun WritePostDialog(
                     )
                     Spacer(Modifier.height(6.dp))
                     // 멘션 picker 행 — 작성 모드 전용. 선택된 멘션은 칩 형태.
-                    MentionPickerRow(
+                    // 전체 공지는 멘션 불가(규칙에서도 막음) — 숨김.
+                    if (!toAllGyms) MentionPickerRow(
                         mentionedIds = mentionedIds,
                         candidates = approvedMembers.filter { it.id != myMemberId },
                         hasMedia = imageUri != null || videoUri != null,
@@ -1964,10 +1999,10 @@ private fun PostTag.colors(): Pair<Color, Color> = when (this) {
 }
 
 @Composable
-private fun TagBadge(tag: PostTag) {
+private fun TagBadge(tag: PostTag, allGyms: Boolean = false) {
     val (bg, fg) = tag.colors()
     Text(
-        text = tag.label(),
+        text = if (allGyms) "전체 공지" else tag.label(),
         style = MaterialTheme.typography.labelMedium,
         color = fg,
         fontWeight = FontWeight.Bold,

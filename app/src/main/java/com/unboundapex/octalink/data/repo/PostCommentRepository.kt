@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
  * 글 단위 listener 라 글이 100개여도 펼친 글만 listener 활성화 가능 (호출자 제어).
  *
  * 권한 정책 (Firestore rules):
- *  - read: 모든 APPROVED 회원
+ *  - read: 부모 글이 내 체육관 글인 APPROVED 회원만 (collectionGroup 읽기는 닫힘 — 2026-12-22)
  *  - create: 모든 APPROVED, authorId 위조 차단
  *  - update: 작성자 본인 전용
  *  - delete: 작성자 본인 + 관장급(MASTER/CREATOR) — 모더레이션. 코치 제외 ([PostDoc] 정책과 동일)
@@ -21,10 +21,11 @@ interface PostCommentRepository {
     fun observeForPost(postId: String): Flow<List<PostCommentDoc>>
 
     /**
-     * 모든 글의 댓글 수 집계 — Map<postId, count>. 카드 목록에서 "댓글 N" 배지에 사용.
-     * collectionGroup 쿼리. 매 doc 변경 시 emit (실시간).
+     * 글 한 건의 댓글 수 — 카드의 "댓글 N" 배지. 글 단위 구독이라 화면에 보이는 카드만 구독한다.
+     * 예전엔 collectionGroup 으로 전 체육관 댓글을 한꺼번에 읽어 셌는데, 다른 체육관 댓글 본문까지
+     * 읽히는 구멍이라 2026-12-22 글 단위로 바꾸고 규칙에서 collectionGroup 읽기를 닫았다.
      */
-    fun observeCommentCounts(): Flow<Map<String, Int>>
+    fun observeCommentCount(postId: String): Flow<Int>
 
     /**
      * 댓글 작성. id 는 Firestore 자동 생성. 작성 시점이 createdAt.

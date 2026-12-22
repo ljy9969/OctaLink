@@ -3,8 +3,15 @@ package com.unboundapex.octalink.data
 /**
  * Team Posse Striking 강남점 운영 정보.
  * 호스팅된 정적 페이지(개인정보처리방침)와 외부 링크는 여기서만 관리.
+ *
+ * 앱에 들어 있는 시간표([weekdaySlots])·커리큘럼([weeklyCurriculum])·이 파일의 주소·연락처는
+ * 전부 이 체육관([GYM_ID]) 것이다. 다른 체육관 회원에게는 보이지 않게
+ * [com.unboundapex.octalink.data.session.SessionState.hasBundledGymContent] 로 가린다.
  */
 object GymInfo {
+    /** Firestore `gyms/{id}` 의 팀파시 강남점 id. 앱에 든 시간표·커리큘럼·운영 정보의 주인. */
+    const val GYM_ID: String = "teamposse"
+
     const val NAME: String = "Team Posse Striking"
     const val BRANCH: String = "강남점"
     const val ADDRESS: String = "서울 강남구 테헤란로44길 5 대아빌딩 지하 2층"

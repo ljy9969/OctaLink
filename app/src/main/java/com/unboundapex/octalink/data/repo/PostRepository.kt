@@ -34,6 +34,8 @@ interface PostRepository {
         imageUrl: String? = null,
         videoUrl: String? = null,
         mentionedMemberIds: List<String> = emptyList(),
+        /** true 면 전체 공지(gymId = ALL_GYMS_AUDIENCE) — CREATOR·NOTICE·멘션 없음일 때만 서버가 받는다. */
+        toAllGyms: Boolean = false,
     ): PostDoc
 
     /**
