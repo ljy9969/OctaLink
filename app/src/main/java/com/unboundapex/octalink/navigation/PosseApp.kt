@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -114,6 +115,21 @@ sealed class Route(val path: String, val label: String, val icon: ImageVector) {
 
 private val baseTabs = listOf(Route.Home, Route.Curriculum, Route.Attendance, Route.Community, Route.Profile)
 
+/**
+ * 로그인·가입·승인 대기·탈퇴·거부 안내 화면의 틀. 이 화면들은 아래 메인 Scaffold 밖에서 그려지는데
+ * MainActivity 가 enableEdgeToEdge() 라, 감싸지 않으면 제목이 상태 표시줄 밑으로 들어가 겹친다.
+ * 상태 표시줄·내비게이션 바·노치·키보드만큼 안쪽으로 들이고, 그 가장자리는 화면 바탕색으로 칠한다.
+ */
+@Composable
+private fun OnboardingFrame(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) { content() }
+}
+
 @Composable
 fun PosseApp() {
     val sessionVm: SessionViewModel = viewModel()
@@ -139,28 +155,28 @@ fun PosseApp() {
             return
         }
         SessionState.Phase.UNAUTHENTICATED -> {
-            LoginScreen(sessionVm = sessionVm)
+            OnboardingFrame { LoginScreen(sessionVm = sessionVm) }
             return
         }
         SessionState.Phase.PENDING_SIGNUP -> {
-            SignupScreen(sessionVm = sessionVm)
+            OnboardingFrame { SignupScreen(sessionVm = sessionVm) }
             return
         }
         SessionState.Phase.AUTHENTICATED -> {
             when (session.status) {
                 MembershipStatus.APPROVED -> Unit // 메인 앱 렌더 (아래)
                 MembershipStatus.PENDING -> {
-                    PendingApprovalScreen(sessionVm = sessionVm)
+                    OnboardingFrame { PendingApprovalScreen(sessionVm = sessionVm) }
                     return
                 }
                 MembershipStatus.LEFT -> {
                     // 자진 탈퇴 — 재가입 CTA 제공
-                    LeftScreen(sessionVm = sessionVm)
+                    OnboardingFrame { LeftScreen(sessionVm = sessionVm) }
                     return
                 }
                 MembershipStatus.REJECTED,
                 MembershipStatus.SUSPENDED -> {
-                    RejectedScreen(sessionVm = sessionVm)
+                    OnboardingFrame { RejectedScreen(sessionVm = sessionVm) }
                     return
                 }
             }
