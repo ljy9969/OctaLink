@@ -22,6 +22,16 @@ class MotionJsonTest {
         assertEquals(Hand.RIGHT, c.marks.hits[0].hand)
     }
 
+    @Test fun parsesPullMark() {
+        assertNull(MotionJson.parse(TestClips.json()).marks.pullMs)
+        assertEquals(60, MotionJson.parse(TestClips.json(extraMarks = ""","pull":60""")).marks.pullMs)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPullOutsideItsPunch() {
+        MotionJson.parse(TestClips.json(extraMarks = ""","pull":150"""))   // 주먹 표시 [0, 100] 밖
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsWrongJointOrder() {
         MotionJson.parse(TestClips.json().replace("\"head\",\"neck\"", "\"neck\",\"head\""))

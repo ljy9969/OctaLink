@@ -72,7 +72,7 @@ object ScenarioDeck {
             "jab_feint_hold", "잽 속임 → 참기", "상대가 잽을 내려는 것 같아요", ScenarioKind.FEINT, "jab_feint",
             emptyList(), emptyList(),
             listOf(
-                Choice("가드 유지하고 지켜보기", true, "속임 동작에 움찔하면 상대가 진짜 공격을 넣을 틈이 생겨요. 가드를 지키고 끝까지 봐요."),
+                Choice("가드 유지하고 지켜보기", true, "앞손만 툭 나오고 어깨·머리는 그대로면 속임이에요. 움찔하지 말고 가드를 지킨 채 끝까지 봐요."),
                 Choice("→ 슬립", false, "주먹이 안 나왔는데 먼저 움직이면, 상대는 내가 움직인 쪽으로 진짜 주먹을 넣어요."),
                 Choice("눈 감기", false, "눈을 감으면 진짜 공격이 와도 못 봐요."),
             ),

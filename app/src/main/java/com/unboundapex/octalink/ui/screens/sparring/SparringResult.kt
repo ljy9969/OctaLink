@@ -68,7 +68,7 @@ internal fun SparringResult(vm: SparringViewModel, onBack: () -> Unit) {
         val after = vm.fearAfter
         if (before != null && after != null) {
             Text("스파링이 얼마나 두려운가요", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("시작 전 $before → 끝난 뒤 $after (10점 만점)", style = MaterialTheme.typography.titleLarge)
+            Text("시작 전 $before → 끝난 뒤 $after (${FEAR_MAX}점 만점)", style = MaterialTheme.typography.titleLarge)
         }
         if (weakest != null) {
             OutlinedButton(onClick = vm::retryWeakest, modifier = Modifier.fillMaxWidth()) { Text("가장 약한 상황만 다시 하기") }

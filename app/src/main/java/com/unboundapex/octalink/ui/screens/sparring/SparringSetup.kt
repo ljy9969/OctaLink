@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.unboundapex.octalink.data.sparring.play.Speed
 import kotlin.math.roundToInt
@@ -96,29 +97,32 @@ internal fun SparringSetup(vm: SparringViewModel, onBack: () -> Unit) {
     }
 }
 
-/** 두려움 점수 0~10 — 건너뛸 수 있다. 휴대폰 안에만 저장. */
+/** 두려움 점수 0~FEAR_MAX — 건너뛸 수 있다. 휴대폰 안에만 저장. */
 @Composable
 internal fun FearPicker(value: Int?, onChange: (Int?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(if (value == null) "점수를 남기지 않아요" else "$value / 10", style = MaterialTheme.typography.titleLarge)
+        Text(if (value == null) "점수를 남기지 않아요" else "$value / $FEAR_MAX", style = MaterialTheme.typography.titleLarge)
         Slider(
-            value = (value ?: 5).toFloat(),
+            value = (value ?: FEAR_DEFAULT).toFloat(),
             onValueChange = { onChange(it.roundToInt()) },
-            modifier = Modifier.semantics { contentDescription = "두려움 점수" },
-            valueRange = 0f..10f,
-            steps = 9,
+            modifier = Modifier.semantics {
+                contentDescription = "두려움 점수"
+                if (value != null) stateDescription = "${FEAR_MAX}점 중 ${value}점"
+            },
+            valueRange = 0f..FEAR_MAX.toFloat(),
+            steps = FEAR_MAX - 1,
             enabled = value != null,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("0 전혀 안 두려워요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("10 매우 두려워요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$FEAR_MAX 매우 두려워요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // 줄 전체가 한 체크 상자(화면 읽기 프로그램이 글자와 상태를 함께 읽는다)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
                 value = value == null,
                 role = Role.Checkbox,
-                onValueChange = { skip -> onChange(if (skip) null else 5) },
+                onValueChange = { skip -> onChange(if (skip) null else FEAR_DEFAULT) },
             ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -14,12 +14,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -77,6 +81,15 @@ fun VirtualSparringScreen(onBack: () -> Unit, vm: SparringViewModel = viewModel(
         }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
+    }
+
+    // 앱 창이 초점을 잃어도 멈춘다 — 처음 전체 화면 때 뜨는 시스템 안내, 알림창 내림, 시스템 대화 상자가
+    // 상대를 가린 채 라운드가 흐르지 않게. 회전으로 창이 새로 만들어질 때(처음엔 초점 없음)는 세지 않는다.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var hadFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (hadFocus && !focused && activity?.isChangingConfigurations != true) vm.pause()
+        hadFocus = focused
     }
 
     // 플레이 중 뒤로 가기 = 멈춤, 멈춘 상태에서 뒤로 가기 = 이어 하기.

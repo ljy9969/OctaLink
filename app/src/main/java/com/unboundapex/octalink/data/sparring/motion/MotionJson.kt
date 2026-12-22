@@ -28,10 +28,12 @@ object MotionJson {
             HitMark(h.getInt("tell"), h.getInt("impact"), hand)
         }
         val open = if (m.has("open")) m.getInt("open") else null
-        val clip = MotionClip(id, keys, MotionMarks(hits, open, m.getInt("end")))
+        val pull = if (m.has("pull")) m.getInt("pull") else null
+        val clip = MotionClip(id, keys, MotionMarks(hits, open, m.getInt("end"), pull))
         require(clip.marks.endMs <= clip.durationMs) { "$id: end 가 동작 길이를 넘습니다" }
         require(hits.all { it.tellMs < it.impactMs && it.impactMs <= clip.durationMs }) { "$id: 주먹 표시가 동작 범위 밖입니다" }
         require(open == null || open in 0..clip.durationMs) { "$id: open 이 동작 범위 밖입니다" }
+        require(pull == null || hits.any { pull in it.tellMs..it.impactMs }) { "$id: pull 이 주먹 표시 밖입니다" }
         return clip
     }
 

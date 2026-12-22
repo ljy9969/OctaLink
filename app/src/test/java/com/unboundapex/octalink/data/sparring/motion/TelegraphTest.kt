@@ -15,6 +15,17 @@ class TelegraphTest {
         assertEquals(10f / 220f, glow, 1e-4f)   // 시작값부터 차오른다
     }
 
+    @Test fun feintGlowFadesFromPull() {
+        // 주먹 표시 [0, 100] → 경사 100. 손을 거두는 60ms 의 빛 0.6 에서 150ms 동안 사라진다.
+        val feint = MotionJson.parse(TestClips.json(extraMarks = ""","pull":60"""))
+        assertEquals(0.3f to Hand.LEFT, feint.telegraph(30f))
+        assertEquals(0.6f to Hand.LEFT, feint.telegraph(60f))
+        val (glow, hand) = feint.telegraph(90f)   // 타격 표시(100) 전이어도 이미 사라지는 중
+        assertEquals(Hand.LEFT, hand)
+        assertEquals(0.6f * (1f - 30f / 150f), glow, 1e-4f)
+        assertEquals(0f to null, feint.telegraph(210f))
+    }
+
     @Test fun fadeStillShownBetweenPunches() {
         val (glow, hand) = onetwo.telegraph(560f)   // 첫 주먹 타격 뒤, 둘째 주먹 예비 동작 전
         assertEquals(Hand.LEFT, hand)

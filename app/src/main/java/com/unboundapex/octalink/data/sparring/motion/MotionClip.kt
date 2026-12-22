@@ -9,8 +9,11 @@ enum class Hand { LEFT, RIGHT }
  */
 data class HitMark(val tellMs: Int, val impactMs: Int, val hand: Hand)
 
-/** @param openMs 빈틈(가드 내림)이 시작되는 시각 — 빈틈 동작에만 있다. */
-data class MotionMarks(val hits: List<HitMark>, val openMs: Int?, val endMs: Int)
+/**
+ * @param openMs 빈틈(가드 내림)이 시작되는 시각 — 빈틈 동작에만 있다.
+ * @param pullMs 속임 동작에서 손을 거두는 시각 — 이때부터 경고 빛이 사라진다(진짜 주먹과 다르게 보이도록). 속임 동작에만 있다.
+ */
+data class MotionMarks(val hits: List<HitMark>, val openMs: Int?, val endMs: Int, val pullMs: Int? = null)
 
 data class MotionKey(val tMs: Int, val pose: Pose)
 

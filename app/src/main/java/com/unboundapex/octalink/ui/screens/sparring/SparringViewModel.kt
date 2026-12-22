@@ -29,14 +29,18 @@ import kotlin.random.Random
 enum class SparringMode { LEARN, PRACTICE }
 enum class SparringStep { SETUP, PLAY, FEAR_AFTER, RESULT }
 
+/** 두려움 점수 범위는 0~FEAR_MAX. 처음 보여 줄 값은 FEAR_DEFAULT. */
+const val FEAR_MAX = 5
+const val FEAR_DEFAULT = 3
+
 data class SparringSettings(
     val mode: SparringMode = SparringMode.LEARN,
     val speed: Speed = Speed.SLOW,
     val roundMs: Long = 60_000,
     val sound: Boolean = true,
     val vibration: Boolean = true,
-    /** 시작 전 두려움 점수(0~10). null = 건너뜀. */
-    val fearBefore: Int? = 5,
+    /** 시작 전 두려움 점수(0~FEAR_MAX). null = 건너뜀. */
+    val fearBefore: Int? = FEAR_DEFAULT,
 )
 
 /** 플레이 화면 한 장면. */
