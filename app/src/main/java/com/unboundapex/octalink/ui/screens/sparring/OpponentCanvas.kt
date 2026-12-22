@@ -3,7 +3,10 @@ package com.unboundapex.octalink.ui.screens.sparring
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -11,7 +14,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import com.unboundapex.octalink.data.sparring.motion.Hand
 import com.unboundapex.octalink.data.sparring.motion.Joint
@@ -21,7 +26,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private val Limb = Color(0xFF3A3E4B)
 private val Leg = Color(0xFF2D303A)
@@ -30,6 +37,8 @@ private val GloveHi = Color(0xFFEE8591)
 private val Headgear = Color(0xFF3B3F4B)
 private val Face = Color(0xFF1B1D23)
 private val Belt = Color(0xFF555B6B)
+private val GloveShade = Color(0xFFAC3A46)   // 엄지·손목 — 장갑보다 한 톤 어둡게
+private val Crease = Color(0xFF8A2E39)       // 손가락 접힘 주름
 
 /** 링과 상대(관절 좌표를 원근 투영한 캡슐 실루엣), 타격 효과를 그린다. 픽셀 값은 높이 360 기준 비율(k). */
 @Composable
@@ -118,25 +127,99 @@ private fun DrawScope.drawFighter(cam: SparringCamera, pose: Pose, glow: Float, 
         drawRect(SpBone.copy(alpha = 0.55f), Offset(h.x - r * 0.34f, h.y + r * 0.02f), Size(r * 0.2f, r * 0.07f))
         drawRect(SpBone.copy(alpha = 0.55f), Offset(h.x + r * 0.14f, h.y + r * 0.02f), Size(r * 0.2f, r * 0.07f))
     }
-    fun glove(x: Joint, tell: Boolean) {
+    fun glove(x: Joint, elbow: Joint, tell: Boolean) {
         items += pose[x].z + 0.01f to {
             val g = j.getValue(x)
+            val e = j.getValue(elbow)
             val r = 0.088f * g.scale
             val c = Offset(g.x, g.y)
             if (tell && glow > 0f) {
                 drawCircle(Brush.radialGradient(listOf(SpTell.copy(alpha = 0.55f * glow), Color.Transparent), c, r * 2.6f), r * 2.6f, c)
             }
-            drawCircle(SpGlove, r, c)
-            drawCircle(if (tell && glow > 0.3f) SpTell.copy(alpha = glow) else Outline, r, c, style = Stroke(3f * k))
-            drawArc(
-                GloveHi, 189f, 90f, false, Offset(c.x - r * 0.7f, c.y - r * 0.7f), Size(r * 1.1f, r * 1.1f),
-                style = Stroke(max(1.5f * k, r * 0.18f), cap = StrokeCap.Round),
-            )
+            val a = pose[x]
+            val b = pose[elbow]
+            val forearmPx = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)) * (g.scale + e.scale) / 2
+            val gp = glovePose(c, Offset(e.x, e.y), pt(Joint.NECK), forearmPx)
+            val ring = if (tell && glow > 0.3f) SpTell.copy(alpha = glow) else Outline
+            rotate(gp.angleDeg, pivot = c) { drawGlove(c, r, gp.thumbSign, gp.cuff, ring, k) }
         }
     }
-    glove(Joint.R_GL, glowHand == Hand.RIGHT)
-    glove(Joint.L_GL, glowHand == Hand.LEFT)
+    glove(Joint.R_GL, Joint.R_EL, glowHand == Hand.RIGHT)
+    glove(Joint.L_GL, Joint.L_EL, glowHand == Hand.LEFT)
     items.sortedBy { it.first }.forEach { it.second() }
+}
+
+/**
+ * 권투 글러브 한 짝 — 중심 [c], 크기 단위 [r](예전 동그라미 반지름). 모양 좌표는 아래(+y)가 손목 쪽,
+ * +x 가 엄지 쪽이며 [s] 로 좌우를 뒤집는다. 부른 쪽이 손목이 팔꿈치를 향하도록 회전해 둔다.
+ * 손목(커프)은 [cuff] 배율만큼 — 주먹이 나를 향해 뻗으면 짧아진다. 예비 동작 때는 [ring] 이 경고색.
+ */
+private fun DrawScope.drawGlove(c: Offset, r: Float, s: Float, cuff: Float, ring: Color, k: Float) {
+    fun p(x: Float, y: Float) = Offset(c.x + x * s * r, c.y + y * r)
+    val edge = Stroke(3f * k, join = StrokeJoin.Round)
+
+    // 손목(커프)과 손목 띠
+    val cuffTop = c.y + 0.55f * r
+    val cuffBottom = cuffTop + 0.6f * cuff * r
+    val cuffPath = Path().apply {
+        addRoundRect(RoundRect(c.x - 0.6f * r, cuffTop, c.x + 0.6f * r, cuffBottom, CornerRadius(0.22f * r)))
+    }
+    drawPath(cuffPath, Outline, style = edge)
+    drawPath(cuffPath, GloveShade)
+    val bandY = cuffTop + (cuffBottom - cuffTop) * 0.6f
+    drawLine(SpBone.copy(alpha = 0.5f), Offset(c.x - 0.5f * r, bandY), Offset(c.x + 0.5f * r, bandY), r * 0.1f, StrokeCap.Round)
+
+    // 주먹 몸통 — 위가 둥근 벙어리장갑꼴
+    val body = Path().apply {
+        val a = p(0f, -1f); moveTo(a.x, a.y)
+        fun cubic(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float) {
+            val q1 = p(x1, y1); val q2 = p(x2, y2); val q3 = p(x3, y3)
+            cubicTo(q1.x, q1.y, q2.x, q2.y, q3.x, q3.y)
+        }
+        cubic(-0.55f, -1.02f, -0.92f, -0.8f, -0.92f, -0.25f)
+        cubic(-0.92f, 0.3f, -0.8f, 0.72f, -0.35f, 0.8f)
+        val w = p(0.35f, 0.8f); lineTo(w.x, w.y)
+        cubic(0.75f, 0.72f, 0.88f, 0.35f, 0.88f, -0.2f)
+        cubic(0.88f, -0.8f, 0.55f, -1.02f, 0f, -1f)
+        close()
+    }
+    drawPath(body, SpGlove)
+    drawPath(body, ring, style = edge)
+
+    // 손가락 접힘 주름과 반짝임
+    val crease = Path().apply {
+        val a = p(-0.62f, -0.3f); val m = p(0f, -0.12f); val b = p(0.55f, -0.3f)
+        moveTo(a.x, a.y); quadraticTo(m.x, m.y, b.x, b.y)
+    }
+    drawPath(crease, Crease, style = Stroke(r * 0.09f, cap = StrokeCap.Round))
+    val shine = Path().apply {
+        val a = p(-0.66f, -0.22f); val m = p(-0.68f, -0.78f); val b = p(-0.18f, -0.86f)
+        moveTo(a.x, a.y); quadraticTo(m.x, m.y, b.x, b.y)
+    }
+    drawPath(shine, GloveHi, style = Stroke(max(1.5f * k, r * 0.16f), cap = StrokeCap.Round))
+
+    // 엄지 — 몸 가운데 쪽 옆에 세로로 붙은 길쭉한 덩어리. 바깥 테두리만 진하게, 몸통과 닿는 안쪽은
+    // 주름색으로 그려 따로 떨어진 고리가 아니라 붙어 있는 엄지로 보이게 한다.
+    val t1 = c.x + s * 0.52f * r
+    val t2 = c.x + s * 0.98f * r
+    val thumbBox = Rect(min(t1, t2), c.y - 0.42f * r, max(t1, t2), c.y + 0.62f * r)
+    val thumb = Path().apply { addRoundRect(RoundRect(thumbBox, CornerRadius(thumbBox.width / 2))) }
+    drawPath(thumb, GloveShade)
+    drawPath(thumb, Crease, style = Stroke(r * 0.08f))
+    clipRect(
+        left = if (s > 0f) thumbBox.center.x else thumbBox.left - r,
+        top = thumbBox.top - r,
+        right = if (s > 0f) thumbBox.right + r else thumbBox.center.x,
+        bottom = thumbBox.bottom + r,
+    ) {
+        drawPath(thumb, ring, style = edge)
+    }
+    val tHi = Path().apply {
+        val a = Offset(thumbBox.center.x - s * 0.05f * r, thumbBox.top + 0.2f * r)
+        val b = Offset(thumbBox.center.x - s * 0.05f * r, thumbBox.top + 0.42f * r)
+        moveTo(a.x, a.y); lineTo(b.x, b.y)
+    }
+    drawPath(tHi, GloveHi.copy(alpha = 0.7f), style = Stroke(max(1.2f * k, r * 0.1f), cap = StrokeCap.Round))
 }
 
 private fun DrawScope.drawEffect(e: ActiveEffect, cam: SparringCamera, pose: Pose, now: Long, k: Float) {
