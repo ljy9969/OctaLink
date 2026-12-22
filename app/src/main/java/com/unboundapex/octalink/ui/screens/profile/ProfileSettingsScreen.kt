@@ -64,6 +64,7 @@ import com.unboundapex.octalink.ui.components.PosseScreen
 import com.unboundapex.octalink.ui.theme.AppTheme
 import com.unboundapex.octalink.ui.theme.AppThemeStore
 import com.unboundapex.octalink.ui.theme.Blood
+import com.unboundapex.octalink.ui.theme.BloodDark
 import com.unboundapex.octalink.ui.theme.Bone
 import com.unboundapex.octalink.ui.theme.Canvas
 import com.unboundapex.octalink.ui.theme.Cloud
@@ -905,7 +906,7 @@ private fun ThemePickerCard(
                 modifier = Modifier.weight(1f),
                 background = Ink,
                 surface = Canvas,
-                accent = Blood,
+                accent = BloodDark,
                 textColor = Bone,
             )
             ThemeOptionTile(

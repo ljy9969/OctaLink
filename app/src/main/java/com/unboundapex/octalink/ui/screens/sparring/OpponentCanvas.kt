@@ -23,12 +23,13 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-private val Limb = Color(0xFF30333F)
-private val Leg = Color(0xFF22242C)
-private val Outline = Color(0xFF0A0A0D)
-private val GloveHi = Color(0xFFFF5A6E)
-private val Headgear = Color(0xFF3A0E16)
-private val Face = Color(0xFF121318)
+private val Limb = Color(0xFF3A3E4B)
+private val Leg = Color(0xFF2D303A)
+private val Outline = Color(0xFF111217)
+private val GloveHi = Color(0xFFEE8591)
+private val Headgear = Color(0xFF3B3F4B)
+private val Face = Color(0xFF1B1D23)
+private val Belt = Color(0xFF555B6B)
 
 /** 링과 상대(관절 좌표를 원근 투영한 캡슐 실루엣), 타격 효과를 그린다. 픽셀 값은 높이 360 기준 비율(k). */
 @Composable
@@ -53,18 +54,18 @@ fun OpponentCanvas(
 }
 
 private fun DrawScope.drawArena(cam: SparringCamera, k: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF1B1C24), SpInk)))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF2A2D37), SpInk)))
     val f = listOf(Vec3(-3.2f, 0f, -1.8f), Vec3(3.2f, 0f, -1.8f), Vec3(3.2f, 0f, 1.6f), Vec3(-3.2f, 0f, 1.6f)).map { cam.project(it) }
     val floor = Path().apply {
         moveTo(f[0].x, f[0].y)
         f.drop(1).forEach { lineTo(it.x, it.y) }
         close()
     }
-    drawPath(floor, Color(0xFF17181F))
+    drawPath(floor, Color(0xFF22252D))
     for (y in listOf(0.45f, 0.85f, 1.25f)) {
         val a = cam.project(Vec3(-3.2f, y, -1.8f))
         val b = cam.project(Vec3(3.2f, y, -1.8f))
-        drawLine(SpBlood.copy(alpha = 0.55f), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 2.2f * k)
+        drawLine(SpRope.copy(alpha = 0.5f), Offset(a.x, a.y), Offset(b.x, b.y), strokeWidth = 2.2f * k)
     }
     drawRect(
         Brush.radialGradient(
@@ -101,8 +102,8 @@ private fun DrawScope.drawFighter(cam: SparringCamera, pose: Pose, glow: Float, 
             moveTo(a.x + 6f * k, a.y); lineTo(b.x - 6f * k, b.y); lineTo(c.x - 2f * k, c.y); lineTo(d.x + 2f * k, d.y); close()
         }
         drawPath(torso, Outline, style = Stroke(3f * k, join = StrokeJoin.Round))
-        drawPath(torso, Brush.linearGradient(listOf(Color(0xFF363A48), Color(0xFF25272F)), b, d))
-        drawLine(SpBlood, c, d, 5f * k)
+        drawPath(torso, Brush.linearGradient(listOf(Color(0xFF3E4252), Color(0xFF2C2F39)), b, d))
+        drawLine(Belt, c, d, 5f * k)
     }
     seg(Joint.NECK, Joint.HEAD, 0.09f, Limb)
     seg(Joint.R_SH, Joint.R_EL, 0.095f, Limb); seg(Joint.R_EL, Joint.R_GL, 0.085f, Limb)
@@ -125,7 +126,7 @@ private fun DrawScope.drawFighter(cam: SparringCamera, pose: Pose, glow: Float, 
             if (tell && glow > 0f) {
                 drawCircle(Brush.radialGradient(listOf(SpTell.copy(alpha = 0.55f * glow), Color.Transparent), c, r * 2.6f), r * 2.6f, c)
             }
-            drawCircle(SpBlood, r, c)
+            drawCircle(SpGlove, r, c)
             drawCircle(if (tell && glow > 0.3f) SpTell.copy(alpha = glow) else Outline, r, c, style = Stroke(3f * k))
             drawArc(
                 GloveHi, 189f, 90f, false, Offset(c.x - r * 0.7f, c.y - r * 0.7f), Size(r * 1.1f, r * 1.1f),
@@ -145,7 +146,7 @@ private fun DrawScope.drawEffect(e: ActiveEffect, cam: SparringCamera, pose: Pos
     when (e.visual) {
         Visual.HURT -> drawRect(
             Brush.radialGradient(
-                listOf(Color.Transparent, SpBlood.copy(alpha = 0.55f * a)),
+                listOf(Color.Transparent, SpGlove.copy(alpha = 0.4f * a)),
                 center = center,
                 radius = size.maxDimension * 0.62f,
             ),

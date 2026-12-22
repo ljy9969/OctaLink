@@ -180,8 +180,8 @@ fun PosseCard(
     content: @Composable () -> Unit
 ) {
     // 다크 테마 카드 블럭 구분 개선 (회원 개선제안발, CEO 검토 승인):
-    //   surface Canvas(#15161B) → CanvasCard(#1E212B) 로 명도 상향 + 1dp 헤어라인 보더
-    //   + 옅은 그림자(shadowElevation). 배경(Ink #0B0B0F) 과의 명도차가 커져 카드가 또렷이 분리됨.
+    //   surface Canvas(#1F2127) → CanvasCard(#282B35) 로 명도 상향 + 1dp 헤어라인 보더
+    //   + 옅은 그림자(shadowElevation). 배경(Ink #17181D) 과의 명도차가 커져 카드가 또렷이 분리됨.
     //   라이트 테마는 흰 카드로 이미 구분되므로 기존 그대로(surface=Paper, 보더/그림자 없음).
     // shape 는 Surface 에 직접 지정 — 과거 modifier.clip 은 Surface 밖으로 나가는 그림자까지
     //   잘라내므로, Surface 자체 shape 로 콘텐츠 clip + 보더 + 그림자를 일관되게 처리한다.

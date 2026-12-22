@@ -223,7 +223,7 @@ private fun CueChip(text: String, done: Boolean, next: Boolean) {
 @Composable
 private fun PausedOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(Color(0xB30B0B0F)).pointerInput(Unit) { detectTapGestures {} },
+        Modifier.fillMaxSize().background(Color(0xB3141519)).pointerInput(Unit) { detectTapGestures {} },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

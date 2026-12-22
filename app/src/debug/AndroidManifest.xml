@@ -22,9 +22,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
-        <!-- 가상 스파링 시험용 입구 — 로그인 없이 에뮬레이터에서 adb 로 바로 연다. debug 빌드에만 들어간다. -->
+        <!-- 가상 스파링 시험용 입구 — 로그인 없이 에뮬레이터에서 adb 로 바로 연다. debug 빌드에만 들어간다.
+             앱 아이콘으로 연 화면(로그인 등) 위에 끼어들지 않도록 따로 된 작업 묶음(taskAffinity)으로 연다. -->
         <activity
             android:name="com.unboundapex.octalink.ui.screens.sparring.SparringDebugActivity"
-            android:exported="true" />
+            android:exported="true"
+            android:taskAffinity="com.unboundapex.octalink.sparringdebug" />
     </application>
 </manifest>

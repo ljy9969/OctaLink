@@ -5,9 +5,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-/** OctaLink 다크 — 도장 무드의 거의 검정 배경 + 빨강 액센트. 기본값. */
+/** OctaLink 다크 — 도장 무드의 짙은 먹색 배경 + 채도 낮춘 빨강 액센트. */
 private val PosseDarkScheme = darkColorScheme(
-    primary = Blood,
+    primary = BloodDark,
     onPrimary = Bone,
     secondary = Bone,
     onSecondary = Ink,

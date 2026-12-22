@@ -4,19 +4,22 @@ import androidx.compose.ui.graphics.Color
 
 // ─────────────────────────────────────
 // Dark 팔레트 (기본 OctaLink 테마)
+// 2026-12-22 눈 피로 완화: 거의 검정(#0B0B0F) 바탕·쨍한 빨강이 겹쳐 눈이 피로하다는 의견으로
+// 바탕은 짙은 먹색으로 올리고, 글자는 살짝 덜 눈부시게, 다크의 빨강은 채도를 낮춘 BloodDark 로.
 // ─────────────────────────────────────
-val Ink = Color(0xFF0B0B0F)       // background — 거의 검정
-val Canvas = Color(0xFF15161B)    // surface — 카드/시트
-val Ash = Color(0xFF3A3A42)       // surfaceVariant — 보조 표면 / 비활성
-val Bone = Color(0xFFF5F2EC)      // onBackground / onSurface — 본문 텍스트
-val Blood = Color(0xFFC8102E)     // primary — 브랜드 빨강 (양 테마 공통)
-val Mist = Color(0xFF8A8A93)      // onSurfaceVariant — 보조 텍스트
+val Ink = Color(0xFF17181D)       // background — 짙은 먹색
+val Canvas = Color(0xFF1F2127)    // surface — 카드/시트
+val Ash = Color(0xFF44454E)       // surfaceVariant — 보조 표면 / 비활성
+val Bone = Color(0xFFE9E6E0)      // onBackground / onSurface — 본문 텍스트(순백보다 살짝 낮춰 눈부심 완화)
+val Blood = Color(0xFFC8102E)     // primary — 브랜드 빨강 (라이트 테마)
+val BloodDark = Color(0xFFB53847) // primary — 다크 테마용 빨강. 채도를 낮춰 어두운 바탕에서 덜 쨍하고, Bone 글자 대비 4.6:1
+val Mist = Color(0xFF9A9AA3)      // onSurfaceVariant — 보조 텍스트
 
 // 다크 테마 카드(블럭) 구분 개선 — surface(Canvas)는 배경(Ink)과 명도차 ≈4%뿐이라
 // 카드가 배경에 묻힘. PosseCard 는 아래 상향 surface + 헤어라인 보더로 블럭을 분리한다.
 // (라이트 테마는 흰 카드로 이미 구분되므로 미적용 — Theme/PosseCard 에서 다크일 때만 사용.)
-val CanvasCard = Color(0xFF1E212B)  // PosseCard surface — Canvas 대비 명도 상향
-val Hairline = Color(0x17F5F2EC)    // PosseCard 1dp 헤어라인 보더 — Bone(#F5F2EC) alpha ≈ .09
+val CanvasCard = Color(0xFF282B35)  // PosseCard surface — Canvas 대비 명도 상향
+val Hairline = Color(0x17E9E6E0)    // PosseCard 1dp 헤어라인 보더 — Bone(#E9E6E0) alpha ≈ .09
 
 // ─────────────────────────────────────
 // Light 팔레트 — Apple iOS systemGroupedBackground / Notion 풍.
