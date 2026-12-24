@@ -14,7 +14,8 @@ import {
 } from "./nearbyGyms";
 import { JwksCache, SetVerifyResult, kakaoUserIdOf, scopesOf, verifySet } from "./kakaoSet";
 import { ALL_GYMS_AUDIENCE, noticeTargets } from "./notice";
-import { attendanceBlockReason } from "./attendance";
+import { attendanceBlockReason, attendanceRecord } from "./attendance";
+import { StaffRow, mastersForGym, onlySameGym } from "./gymScope";
 
 // 무료 자료(리드 마그넷) 신청·수신 거부·정리 — docs/promo/squeeze 페이지용.
 export { leadSignup, leadUnsubscribe, leadCleanup, leadBetaInvite } from "./leadFunctions";
@@ -1113,16 +1114,33 @@ const CHANNEL_ID: Record<NotificationTypeKey, string> = {
 };
 
 /**
- * APPROVED 상태인 MASTER + CREATOR 들의 회원 id 셋 조회 — 운영진 검토 큐 알림 발송용.
+ * APPROVED 상태인 MASTER + CREATOR 들 — 운영진 검토 큐 알림 발송용.
  * COACH 는 제외 (가입 승인 / 스킬 검토 권한은 isMaster() 만 — rules 가 강제).
+ * 받을 사람은 [mastersForGym] 으로 같은 체육관(+앱 운영자)으로 좁힌다.
  */
-async function fetchMasterIds(): Promise<string[]> {
+async function fetchMasterRows(): Promise<StaffRow[]> {
   const snap = await admin.firestore()
     .collection("members")
     .where("status", "==", "APPROVED")
     .where("role", "in", ["MASTER", "CREATOR"])
     .get();
-  return snap.docs.map((d) => d.id);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    role: d.get("role") as string,
+    gymId: d.get("gymId") as string | undefined,
+  }));
+}
+
+/** 회원 id → 소속 체육관 id. 없는 회원은 맵에 없음. */
+async function gymsOf(ids: string[]): Promise<Map<string, string | undefined>> {
+  const out = new Map<string, string | undefined>();
+  if (ids.length === 0) return out;
+  const db = admin.firestore();
+  const snaps = await db.getAll(...ids.map((id) => db.collection("members").doc(id)));
+  snaps.forEach((s) => {
+    if (s.exists) out.set(s.id, s.get("gymId") as string | undefined);
+  });
+  return out;
 }
 
 /**
@@ -1242,12 +1260,16 @@ export const notifyOnTournamentCreated = onDocumentCreated(
     const matchesSnap = await admin.firestore()
       .collection(`tournaments/${tournamentId}/matches`)
       .get();
-    const participantIds = Array.from(new Set(
+    const drawnIds = Array.from(new Set(
       matchesSnap.docs.flatMap((d) => {
         const md = d.data();
         return [md.redMemberId, md.blueMemberId];
       }).filter((id): id is string => typeof id === "string" && id.length > 0),
     ));
+    // 토너먼트 체육관 회원만 (다른 체육관 회원 id 가 섞여도 알림이 나가지 않게).
+    const participantIds = onlySameGym(
+      drawnIds, await gymsOf(drawnIds), data.gymId as string | undefined,
+    );
     if (participantIds.length === 0) {
       logger.info(`[fcm] tournament ${tournamentId} has no participants — skip`);
       return;
@@ -1452,8 +1474,11 @@ export const notifyOnPostMention = onDocumentCreated(
     const visibility = data.visibility as string | undefined;
     const needsApproval = visibility === "PENDING_APPROVAL";
 
-    // 작성자 본인 + 중복 제거.
-    const targets = Array.from(new Set(mentions)).filter((id) => id !== authorId);
+    // 작성자 본인 + 중복 제거, 글과 같은 체육관 회원만 (다른 체육관 회원 멘션은 알림 안 감).
+    const candidates = Array.from(new Set(mentions)).filter((id) => id !== authorId);
+    const targets = onlySameGym(
+      candidates, await gymsOf(candidates), data.gymId as string | undefined,
+    );
     if (targets.length === 0) return;
 
     // 글 제목 — 빈 문자열 허용 스키마라 trim 후 비어있으면 body 에 첨부 안 함.
@@ -1472,7 +1497,8 @@ export const notifyOnPostMention = onDocumentCreated(
 );
 
 /**
- * 가입 신청 — `members/{memberId}` create 시 status=PENDING 이면 모든 관장(MASTER/CREATOR)에게.
+ * 가입 신청 — `members/{memberId}` create 시 status=PENDING 이면 신청한 체육관의 관장(MASTER)과
+ * 앱 운영자(CREATOR)에게 (2026-12-23 전엔 모든 체육관 관장에게 갔음).
  *
  * 즉시 APPROVED 로 시작하는 운영진 가입(`RoleAllowlist` 매칭)은 PENDING 이 아니므로 skip.
  * `completeSignup` Cloud Function 이 doc 을 작성할 때 status 가 같이 결정되므로 create 트리거가
@@ -1489,7 +1515,8 @@ export const notifyOnSignupRequest = onDocumentCreated(
     if (data.status !== "PENDING") return;
 
     const applicantName = (data.name as string | undefined) ?? "신규 회원";
-    const masters = await fetchMasterIds();
+    // 신청한 체육관의 관장 + 앱 운영자에게만 (다른 체육관 관장에게 이름이 가지 않게).
+    const masters = mastersForGym(await fetchMasterRows(), data.gymId as string | undefined);
     if (masters.length === 0) {
       logger.warn("[notifyOnSignupRequest] no masters to notify");
       return;
@@ -1507,7 +1534,7 @@ export const notifyOnSignupRequest = onDocumentCreated(
 
 /**
  * 스킬 점수 검토 요청 — `members/{memberId}/skillScores/{scoreId}` create 시
- * status=PROPOSED 면 모든 관장(MASTER/CREATOR)에게.
+ * status=PROPOSED 면 그 회원 체육관의 관장(MASTER)과 앱 운영자(CREATOR)에게.
  *
  * 관장이 `directApprove` 로 직접 APPROVED 생성한 경우는 PROPOSED 가 아니라 skip.
  * 작성자(코치) 본인이 관장이기도 한 드문 경우엔 자기 알림 회피 위해 masters 에서 제외.
@@ -1537,8 +1564,9 @@ export const notifyOnSkillProposed = onDocumentCreated(
       byName = (userSnap.data()?.name as string | undefined) ?? "코치";
     }
 
-    // MASTER/CREATOR 중 작성자 본인 제외 (자기 알림 회피).
-    const masters = (await fetchMasterIds()).filter((id) => id !== byUserId);
+    // 평가 대상 회원 체육관의 관장 + 앱 운영자, 작성자 본인 제외 (자기 알림 회피).
+    const memberGym = memberSnap.data()?.gymId as string | undefined;
+    const masters = mastersForGym(await fetchMasterRows(), memberGym, byUserId);
     if (masters.length === 0) {
       logger.warn(`[notifyOnSkillProposed] no masters to notify (byUserId=${maskId(byUserId)})`);
       return;
@@ -1618,6 +1646,7 @@ function withinCheckInWindow(): { ok: boolean; classDate: string; reason?: strin
  *  - 서버 시각으로 슬롯 윈도우 검증 → 백도어 (UI 우회) 차단.
  *  - role=MASTER 는 상시 운영 인력이라 체크인 자체가 무의미 → 거부.
  *  - 시간표가 있는 체육관(팀파시 강남점, attendance.ts)만 — 다른 체육관·체육관 없는 회원 거부.
+ *  - 문서에 gymId 를 적는다 — 규칙이 같은 체육관 회원에게만 출석을 보여 주는 근거.
  *  - 같은 날 재호출은 set() 으로 checkInAt 갱신 (취소 후 재체크인 케이스).
  */
 export const recordAttendance = onCall(
@@ -1656,14 +1685,13 @@ export const recordAttendance = onCall(
     }
 
     const docRef = db.doc(`members/${uid}/attendance/${window.classDate}`);
-    await docRef.set({
-      id: window.classDate,
-      memberId: uid,
+    await docRef.set(attendanceRecord({
+      uid,
+      gymId: member.gymId as string,
       classDefId,
       classDate: window.classDate,
       checkInAt: admin.firestore.FieldValue.serverTimestamp(),
-      verified: false,
-    });
+    }));
     logger.info("[recordAttendance] saved", { uid: maskId(uid), classDate: window.classDate });
     return { ok: true, classDate: window.classDate };
   },

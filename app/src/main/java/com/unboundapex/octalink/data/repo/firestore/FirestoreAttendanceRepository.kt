@@ -3,6 +3,7 @@ package com.unboundapex.octalink.data.repo.firestore
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.functions
+import com.unboundapex.octalink.data.SessionGym
 import com.unboundapex.octalink.data.repo.AttendanceRepository
 import com.unboundapex.octalink.data.schema.AttendanceDoc
 import com.unboundapex.octalink.data.schema.Collections
@@ -17,9 +18,10 @@ import java.time.LocalDate
  *
  * 경로: `members/{memberId}/attendance/{classDate}` — classDate ISO 문자열이 doc ID.
  *
- * 동료 출석 조회는 `collectionGroup("attendance")` + `whereEqualTo("classDate", ...)` —
- * 모든 회원의 서브컬렉션을 한 번에 스캔. classDate single-field index 가 자동 생성됨
- * (firestore.indexes.json 에 명시).
+ * 동료 출석 조회는 `collectionGroup("attendance")` + `whereEqualTo("gymId", 내 체육관)` +
+ * classDate 조건 — 내 체육관 회원의 서브컬렉션만 한 번에 스캔. 규칙이 같은 체육관 출석만
+ * 허용하므로 gymId 필터가 없으면 쿼리 전체가 거부된다 (2026-12-22).
+ * (gymId, classDate) collection-group 복합 색인 필요 (firestore.indexes.json).
  */
 class FirestoreAttendanceRepository : AttendanceRepository {
     private val db = Firebase.firestore
@@ -33,6 +35,7 @@ class FirestoreAttendanceRepository : AttendanceRepository {
     override fun observeByDate(classDate: LocalDate): Flow<List<AttendanceDoc>> = callbackFlow {
         android.util.Log.d("OctaLink.Attendance", "observeByDate start: $classDate")
         val sub = db.collectionGroup(Collections.ATTENDANCE)
+            .whereEqualTo("gymId", SessionGym.gymId ?: "")
             .whereEqualTo("classDate", classDate.toString())
             .addSnapshotListener { snap, err ->
                 if (err != null) {
@@ -66,6 +69,7 @@ class FirestoreAttendanceRepository : AttendanceRepository {
     override fun observeSince(classDate: LocalDate): Flow<List<AttendanceDoc>> = callbackFlow {
         android.util.Log.d("OctaLink.Attendance", "observeSince start: >= $classDate")
         val sub = db.collectionGroup(Collections.ATTENDANCE)
+            .whereEqualTo("gymId", SessionGym.gymId ?: "")
             .whereGreaterThanOrEqualTo("classDate", classDate.toString())
             .addSnapshotListener { snap, err ->
                 if (err != null) {

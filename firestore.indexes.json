@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "attendance",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "gymId", "order": "ASCENDING" },
+        { "fieldPath": "classDate", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "skillScores",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

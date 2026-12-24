@@ -534,6 +534,9 @@ object Collections {
     /** [GYM_SETTINGS] 내 주간 미션 doc 의 고정 ID (싱글톤). */
     const val WEEKLY_MISSION_DOC_ID = "weeklyMission"
 
+    /** 체육관 커리큘럼(요일별 반복표) doc id — `gyms/{gymId}/settings/curriculum`. */
+    const val CURRICULUM_DOC_ID = "curriculum"
+
     /** AI 가 생성한 회원별 주간 보강 루틴. doc ID = ISO week key ("2026-W22"). */
     const val WEEKLY_ROUTINES = "weeklyRoutines"
 }

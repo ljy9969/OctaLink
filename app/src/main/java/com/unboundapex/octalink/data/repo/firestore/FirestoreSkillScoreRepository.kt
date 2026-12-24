@@ -6,20 +6,23 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 import com.unboundapex.octalink.data.SkillSet
 import com.unboundapex.octalink.data.repo.SkillScoreRepository
+import com.unboundapex.octalink.data.repo.mergePendingScores
 import com.unboundapex.octalink.data.schema.Collections
 import com.unboundapex.octalink.data.schema.SkillScoreDoc
 import com.unboundapex.octalink.data.schema.SkillScoreStatus
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
 
 /**
  * Firestore 기반 [SkillScoreRepository].
  *
  * 경로: `members/{memberId}/skillScores/{scoreId}` — Firestore 자동 doc ID.
- * 관장 리뷰 큐는 `collectionGroup("skillScores")` 로 전 회원 PROPOSED 를 한 번에 스캔
- * (firestore.indexes.json + rules 의 recursive wildcard 필요).
+ * 관장 리뷰 큐는 내 체육관 회원마다 `members/{id}/skillScores` 의 PROPOSED 를 듣고 합친다
+ * ([observePendingFor]). collectionGroup 은 쓰지 않는다 — 규칙에서 닫힘 (2026-12-23).
  */
 class FirestoreSkillScoreRepository : SkillScoreRepository {
     private val db = Firebase.firestore
@@ -80,13 +83,23 @@ class FirestoreSkillScoreRepository : SkillScoreRepository {
         return snap.documents.firstOrNull()?.toSkillScoreDoc()
     }
 
-    override fun observePendingAcrossAllMembers(): Flow<List<SkillScoreDoc>> = callbackFlow {
-        val sub = db.collectionGroup(Collections.SKILL_SCORES)
+    override fun observePendingFor(memberIds: Collection<String>): Flow<List<SkillScoreDoc>> {
+        val ids = memberIds.distinct()
+        if (ids.isEmpty()) return flowOf(emptyList())
+        return combine(ids.map { pendingOf(it) }) { lists -> mergePendingScores(lists.toList()) }
+    }
+
+    /**
+     * 한 회원의 PROPOSED 점수. 정렬은 [mergePendingScores] 가 하므로 status 단일 조건만
+     * (자동 단일 필드 색인). 오류 때도 빈 목록을 한 번 보내야 combine 이 멈추지 않는다.
+     */
+    private fun pendingOf(memberId: String): Flow<List<SkillScoreDoc>> = callbackFlow {
+        val sub = memberScores(memberId)
             .whereEqualTo("status", SkillScoreStatus.PROPOSED.name)
-            .orderBy("evaluatedAt", Query.Direction.ASCENDING)
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    android.util.Log.e("OctaLink.SkillScore", "observePendingAcrossAllMembers error", err)
+                    android.util.Log.e("OctaLink.SkillScore", "pendingOf error", err)
+                    trySend(emptyList())
                     close()
                     return@addSnapshotListener
                 }

@@ -33,7 +33,8 @@ import java.time.temporal.TemporalAdjusters
  *  3. 우측: 선택 회원의 attendance 일자별 list (DESC) + verified 토글 / 삭제 액션
  *
  * 권한: AdminScreen / AttendanceScreen 운영진 모드 카드에서만 진입하므로 호출자 책임.
- * Firestore Rules 가 collectionGroup + 직접 path 모두 isStaff/isApproved 로 더블 검증.
+ * Firestore Rules 가 collectionGroup + 직접 path 모두 같은 체육관 회원만 읽게 검증하고,
+ * verified 토글·삭제는 같은 체육관 운영진만 허용.
  */
 /**
  * 주간 출석률 기준(목표) 일수 — 이만큼 출석하면 100%. 홈 "내 주간 출석률" 카드와 회원별

@@ -7,7 +7,8 @@ import java.time.ZoneId
 /**
  * 평일(월~금) 그룹 수업의 주간 커리큘럼.
  * 토요일은 PT 전용이라 별도 분기.
- * 추후 관장이 매주 갱신할 수 있도록 Firestore weekly_curriculum 컬렉션으로 영속화 예정.
+ * 운영진이 관리 > 운영진 공통 > 커리큘럼 수정에서 고친 내용은 `gyms/{gymId}/settings/curriculum`
+ * 에 저장되고(2026-12-23), 아래 [weeklyCurriculum] 은 저장본이 없을 때의 기본값(팀파시 강남점).
  */
 data class CurriculumDay(
     val dayOfWeek: DayOfWeek,
@@ -75,9 +76,11 @@ val weeklyCurriculum: List<CurriculumDay> = listOf(
     ),
 )
 
-/** 오늘에 해당하는 커리큘럼 (평일만, 주말이면 null) */
-fun curriculumForToday(now: LocalDate = LocalDate.now(ZoneId.of("Asia/Seoul"))): CurriculumDay? =
-    weeklyCurriculum.firstOrNull { it.dayOfWeek == now.dayOfWeek }
+/** [days] 중 오늘 요일 (없으면 null — 주말·수업 없는 요일). [days] 는 보통 [visibleCurriculum] 결과. */
+fun curriculumForToday(
+    days: List<CurriculumDay>,
+    now: LocalDate = LocalDate.now(ZoneId.of("Asia/Seoul")),
+): CurriculumDay? = days.firstOrNull { it.dayOfWeek == now.dayOfWeek }
 
 fun dayLabelKor(day: DayOfWeek): String = when (day) {
     DayOfWeek.MONDAY -> "월"

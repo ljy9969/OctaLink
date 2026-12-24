@@ -128,6 +128,7 @@ fun HomeScreen(
     myCommentsVm: MyCommentsViewModel = viewModel(),
     weeklyAttendanceVm: HomeWeeklyAttendanceViewModel = viewModel(),
     weeklyMissionVm: WeeklyMissionViewModel = viewModel(),
+    curriculumVm: com.unboundapex.octalink.ui.screens.curriculum.CurriculumViewModel = viewModel(),
     gymActivityVm: HomeGymActivityViewModel = viewModel(),
     sparringMatchVm: HomeSparringMatchViewModel = viewModel(),
     weeklyRoutineVm: WeeklyRoutineViewModel = viewModel(),
@@ -183,10 +184,11 @@ fun HomeScreen(
         )
     } ?: emptyOneLineComment
 
-    // 오늘의 커리큘럼 — 평일 그룹 수업 매핑. 주말(토/일) 은 [curriculumForToday] 가 null,
-    // 평일 공휴일은 weeklyCurriculum 에는 매칭되지만 [isClosed] 가 true → 카드 자체를 숨김.
+    // 오늘의 커리큘럼 — 운영진이 고친 요일별 반복표(없으면 앱 속 기본값). 주말·수업 없는 요일은
+    // [curriculumForToday] 가 null, 평일 공휴일은 [isClosed] 가 true → 카드 자체를 숨김.
     val today = remember { LocalDate.now(ZoneId.of("Asia/Seoul")) }
-    val todayCurriculum = remember(today) { curriculumForToday(today) }
+    val curriculumDays by curriculumVm.visible.collectAsState()
+    val todayCurriculum = curriculumForToday(curriculumDays, today)
     val gymClosedToday = remember(today) { isClosed(today) }
     // 오늘의 커리큘럼 카드는 태그를 색깔 칩으로 노출하므로 일반 FeedItem 대신 dedicated 렌더.
 

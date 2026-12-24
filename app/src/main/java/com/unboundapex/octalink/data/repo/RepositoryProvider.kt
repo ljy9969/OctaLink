@@ -3,6 +3,7 @@ package com.unboundapex.octalink.data.repo
 import android.content.Context
 import com.unboundapex.octalink.data.repo.firestore.FirestoreAttendanceRepository
 import com.unboundapex.octalink.data.repo.firestore.FirestoreCommentRepository
+import com.unboundapex.octalink.data.repo.firestore.FirestoreCurriculumRepository
 import com.unboundapex.octalink.data.repo.firestore.FirestoreExchangeMatchRepository
 import com.unboundapex.octalink.data.repo.firestore.FirestoreGymRepository
 import com.unboundapex.octalink.data.repo.firestore.FirestoreInquiryRepository
@@ -54,6 +55,9 @@ object RepositoryProvider {
     lateinit var tournaments: TournamentRepository
         private set
     lateinit var weeklyMission: WeeklyMissionRepository
+
+    /** 체육관 커리큘럼(운영진 수정, 2026-12-23). */
+    lateinit var curriculum: CurriculumRepository
         private set
     lateinit var weeklyRoutine: WeeklyRoutineRepository
         private set
@@ -82,6 +86,7 @@ object RepositoryProvider {
             skillScores = FirestoreSkillScoreRepository()
             tournaments = FirestoreTournamentRepository()
             weeklyMission = FirestoreWeeklyMissionRepository()
+            curriculum = FirestoreCurriculumRepository()
             weeklyRoutine = FirestoreWeeklyRoutineRepository()
             inquiries = FirestoreInquiryRepository()
             nearbyGyms = FunctionsNearbyGymRepository()

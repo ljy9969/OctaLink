@@ -60,6 +60,7 @@ import com.unboundapex.octalink.ui.screens.bracket.BracketScreen
 import com.unboundapex.octalink.ui.screens.bracket.TournamentHistoryScreen
 import com.unboundapex.octalink.ui.screens.community.CommunityScreen
 import com.unboundapex.octalink.ui.screens.creator.CreatorScreen
+import com.unboundapex.octalink.ui.screens.curriculum.CurriculumEditScreen
 import com.unboundapex.octalink.ui.screens.curriculum.CurriculumScreen
 import com.unboundapex.octalink.ui.screens.home.HomeScreen
 import com.unboundapex.octalink.ui.screens.home.MyAttendanceHistoryScreen
@@ -97,6 +98,7 @@ sealed class Route(val path: String, val label: String, val icon: ImageVector) {
     data object AttendanceReview : Route("attendance_review", "출결 검토", Icons.Outlined.CheckCircle)
     data object CoachComment : Route("coach_comment", "코멘트", Icons.Outlined.ManageAccounts)
     data object SkillScorePropose : Route("skill_score_propose", "스킬 제안", Icons.Outlined.ManageAccounts)
+    data object CurriculumEdit : Route("curriculum_edit", "커리큘럼 수정", Icons.AutoMirrored.Outlined.Assignment)
     data object MyAttendance : Route("my_attendance", "내 출석", Icons.Outlined.CheckCircle)
     data object AiRoutine : Route("ai_routine", "AI 코치의 맞춤 루틴", Icons.Outlined.CheckCircle)
     data object ShadowCoach : Route("shadow_coach", "AI 쉐도우 코치", Icons.Outlined.SportsMma)
@@ -412,7 +414,17 @@ fun PosseApp() {
                     onOpenBracket = { navController.navigate(Route.BracketAdmin.path) },
                     onOpenSkillScorePropose = { navController.navigate(Route.SkillScorePropose.path) },
                     onOpenInquiryAdmin = { navController.navigate(Route.InquiryAdmin.path) },
+                    onOpenCurriculumEdit = { navController.navigate(Route.CurriculumEdit.path) },
                 )
+            }
+            // 커리큘럼 수정 — 앱 속 기본 커리큘럼이 팀파시 것이라 지금은 팀파시 운영진만.
+            composable(Route.CurriculumEdit.path) {
+                GymOnly(session.hasBundledGymContent && session.role.isStaff, backToHome) {
+                    CurriculumEditScreen(
+                        onBack = { navController.popBackStack() },
+                        sessionVm = sessionVm,
+                    )
+                }
             }
             composable(Route.CoachComment.path) {
                 CoachCommentScreen(

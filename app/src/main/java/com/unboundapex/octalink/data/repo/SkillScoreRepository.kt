@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.Flow
  *   3. 관장 [setStatus] → 코치 제안의 PROPOSED → APPROVED/REJECTED 전이 + reviewedByMasterId/At 기록
  *   4. 회원 프로필 차트는 [getCanonicalApproved] 가 결정 — APPROVED 중 evaluatedAt 최신.
  *      누가 입력했는지 무관, 가장 최근 평가가 현재 실력.
- *   5. 운영진 리뷰 큐는 [observePendingAcrossAllMembers] (collectionGroup)
+ *   5. 운영진 리뷰 큐는 [observePendingFor] (내 체육관 회원별 경로를 읽어 합침)
  */
 interface SkillScoreRepository {
     /** 특정 회원의 모든 스킬 점수 (status 무관, evaluatedAt DESC). 본인/운영진 read. */
@@ -54,11 +54,11 @@ interface SkillScoreRepository {
     ): SkillScoreDoc
 
     /**
-     * 전 회원 PROPOSED 점수 큐 (관장 리뷰 대기 목록).
-     * `collectionGroup("skillScores")` + `whereEqualTo("status", "PROPOSED")` — 평가일 ASC (오래된 것부터).
-     * Rules: `match /{path=**}/skillScores/{scoreId}` recursive wildcard 로 별도 read 허용 필요.
+     * [memberIds] 회원들의 PROPOSED 점수 큐 (관장 리뷰 대기 목록) — 평가일 ASC (오래된 것부터).
+     * 호출자가 내 체육관 회원 id 를 넘긴다. 회원마다 `members/{id}/skillScores` 를 읽어 합침
+     * ([mergePendingScores]). collectionGroup 읽기는 규칙에서 닫혀 있다 (2026-12-23).
      */
-    fun observePendingAcrossAllMembers(): Flow<List<SkillScoreDoc>>
+    fun observePendingFor(memberIds: Collection<String>): Flow<List<SkillScoreDoc>>
 
     /**
      * 운영진이 [memberId] 회원의 스킬 점수 제안. id 는 Firestore 자동 생성, evaluatedAt 은 서버 timestamp.

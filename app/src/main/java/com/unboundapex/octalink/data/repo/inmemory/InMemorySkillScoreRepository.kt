@@ -2,6 +2,7 @@ package com.unboundapex.octalink.data.repo.inmemory
 
 import com.unboundapex.octalink.data.SkillSet
 import com.unboundapex.octalink.data.repo.SkillScoreRepository
+import com.unboundapex.octalink.data.repo.mergePendingScores
 import com.unboundapex.octalink.data.schema.SkillScoreDoc
 import com.unboundapex.octalink.data.schema.SkillScoreStatus
 import kotlinx.coroutines.flow.Flow
@@ -36,11 +37,10 @@ class InMemorySkillScoreRepository(
             .filter { it.memberId == memberId && it.status == SkillScoreStatus.APPROVED }
             .maxByOrNull { it.evaluatedAt }
 
-    override fun observePendingAcrossAllMembers(): Flow<List<SkillScoreDoc>> =
-        _scores.map { list ->
-            list.filter { it.status == SkillScoreStatus.PROPOSED }
-                .sortedBy { it.evaluatedAt }
-        }
+    override fun observePendingFor(memberIds: Collection<String>): Flow<List<SkillScoreDoc>> {
+        val ids = memberIds.toSet()
+        return _scores.map { list -> mergePendingScores(listOf(list.filter { it.memberId in ids })) }
+    }
 
     override suspend fun propose(
         memberId: String,

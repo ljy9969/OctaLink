@@ -16,23 +16,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.unboundapex.octalink.data.CurriculumDay
 import com.unboundapex.octalink.data.dayLabelKor
-import com.unboundapex.octalink.data.weeklyCurriculum
 import com.unboundapex.octalink.ui.components.PosseCard
 import com.unboundapex.octalink.ui.components.PosseScreen
 import com.unboundapex.octalink.ui.components.TagChip
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** 요일별 커리큘럼 — 운영진이 고친 내용(없으면 앱 속 기본값)을 실시간으로 보여 준다. */
 @Composable
-fun CurriculumScreen() {
+fun CurriculumScreen(vm: CurriculumViewModel = viewModel()) {
+    val days by vm.visible.collectAsState()
+    val load by vm.load.collectAsState()
     val today = remember { LocalDate.now(ZoneId.of("Asia/Seoul")) }
     val subtitle = remember(today) {
         "${today.monthValue}/${today.dayOfMonth} ${dayLabelKor(today.dayOfWeek)}"
@@ -43,11 +48,22 @@ fun CurriculumScreen() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            items(weeklyCurriculum) { day ->
+            items(days, key = { it.dayOfWeek.name }) { day ->
                 CurriculumCard(
                     day = day,
                     isToday = day.dayOfWeek == today.dayOfWeek,
                 )
+            }
+            if (days.isEmpty() && load is CurriculumLoad.Ready) {
+                item {
+                    PosseCard {
+                        Text(
+                            "등록된 커리큘럼이 없어요.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             item { com.unboundapex.octalink.ui.components.AdBanner() }
         }

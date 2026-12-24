@@ -106,6 +106,15 @@ service cloud.firestore {
     function gymUnchanged() {
       return request.resource.data.gymId == resource.data.gymId;
     }
+    /** 내게 소속 체육관이 있는지 — 체육관 없이 가입한 회원끼리는 체육관 자료를 나누지 않는다. */
+    function hasGym() {
+      return callerGym() != '';
+    }
+    /** 회원 uid 가 나와 같은 체육관인지 (그 회원 doc 의 gymId 로 판단 — 경로에 uid 가 있을 때). */
+    function memberInMyGym(uid) {
+      return isApproved() && hasGym()
+        && get(/databases/$(database)/documents/members/$(uid)).data.gymId == callerGym();
+    }
 
     // ════════════════════════════════════════════════════════
     // CollectionGroup 쿼리 룰 (recursive wildcard)
@@ -115,22 +124,24 @@ service cloud.firestore {
     // 특정 부모 경로 룰(`match /members/{uid}/attendance/...`) 은 collectionGroup
     // 쿼리에 적용되지 않으므로 `{path=**}` recursive wildcard 로 별도 선언 필요.
     //
-    // 클라이언트 사용처: AttendanceScreen 의 "오늘 함께하는 동료" 카드 —
-    // `db.collectionGroup("attendance").whereEqualTo("classDate", today)` 로
-    // 모든 회원의 출석 doc 을 한 번에 스캔.
+    // 클라이언트 사용처: 출석 화면 "오늘 함께하는 동료", 홈 "오늘 체육관 활성도",
+    // 운영진 출석 검토 통계 — `collectionGroup("attendance")` 에
+    // `whereEqualTo("gymId", 내 체육관)` + classDate 조건을 걸어 한 번에 스캔.
     //
-    // 권한: APPROVED 회원만 list/get. write 는 nested 룰(아래 members 안) 에서 분기.
+    // 권한: 같은 체육관 APPROVED 회원만 (2026-12-22). 예전엔 APPROVED 면 전 체육관 출석
+    // (회원 id·날짜)이 읽혔다. 출석 doc 의 gymId 는 서버 recordAttendance 가 적고,
+    // 그 전 기록은 scripts/backfill_attendance_gym.js 로 채웠다.
+    // gymId 필터 없는 옛 앱(0.9.9(21) 이하) 쿼리는 여기서 거부된다.
+    // write 는 nested 룰(아래 members 안) 에서 분기.
     match /{path=**}/attendance/{attendanceId} {
-      allow read: if isApproved();
+      allow read: if isApproved() && hasGym() && resource.data.gymId == callerGym();
     }
 
-    // 운영진 스킬 점수 리뷰 큐 — `db.collectionGroup("skillScores").whereEqualTo("status", "PROPOSED")`
-    // 으로 전 회원 PROPOSED 점수를 한 번에 스캔. 본인 read 는 아래 nested 룰이 담당.
-    //
-    // 권한: 운영진만 (개인 점수 노출 방지 — 일반 회원은 본인 nested 경로로만 접근).
-    // firestore.indexes.json 의 (status ASC, evaluatedAt ASC) collection-group composite index 필요.
+    // collectionGroup("skillScores") 읽기 — 2026-12-23 닫음. 운영진이면 전 체육관 회원의
+    // 스킬 점수가 한꺼번에 읽혔다. 관장 검토 큐는 이제 내 체육관 회원별 경로
+    // (`members/{uid}/skillScores` + status == PROPOSED)를 읽어 합친다 — 아래 nested 룰이 판단.
     match /{path=**}/skillScores/{scoreId} {
-      allow read: if isStaff();
+      allow read: if false;
     }
 
     // ════════════════════════════════════════════════════════
@@ -212,10 +223,9 @@ service cloud.firestore {
       // attendance 서브컬렉션
       // ─────────────────────────────────────
       match /attendance/{attendanceId} {
-        // 모든 APPROVED 회원이 read 가능 — 동료 출석 표시(AttendanceScreen) +
-        // collectionGroup 쿼리("오늘 출석한 사람 전체") 통과 필요.
-        // 본인 / 운영진은 자신 / 모든 회원의 출결 검토 가능 (read 권한 동일)
-        allow read: if isApproved();
+        // 본인 + 같은 체육관 APPROVED 회원 (운영진의 회원별 출결 검토 포함).
+        // 경로의 uid 로 그 회원의 체육관을 보므로 doc 에 gymId 가 없던 옛 기록에도 맞다.
+        allow read: if isSelf(uid) || memberInMyGym(uid);
 
         // **백도어 차단 락다운 (2026-05-26 적용)** — 본인 체크인/취소는 Cloud Function
         // (`recordAttendance` / `cancelAttendance`) 만 가능. 클라이언트 직접 write 모두 거부.
@@ -226,29 +236,30 @@ service cloud.firestore {
         // 운영진(verified 토글, 다른 회원 정정/삭제) 만 클라이언트 write 잔존.
         allow create: if false;
 
-        // update: 운영진 verified 토글 only (본인 재체크인은 Function 으로).
-        // memberId 변경 차단 (운영진도 다른 회원 doc 의 memberId 위조 불가).
-        allow update: if isStaff()
-          && request.resource.data.memberId == resource.data.memberId;
+        // update: 같은 체육관 운영진의 verified 토글 only (본인 재체크인은 Function 으로).
+        // memberId·gymId 변경 차단 (운영진도 다른 회원 doc 의 memberId 위조, 체육관 바꾸기 불가).
+        allow update: if isStaff() && memberInMyGym(uid)
+          && request.resource.data.memberId == resource.data.memberId
+          && !('gymId' in request.resource.data.diff(resource.data).affectedKeys());
 
-        // delete: 운영진만 (본인 취소는 cancelAttendance Function 으로).
-        allow delete: if isStaff();
+        // delete: 같은 체육관 운영진만 (본인 취소는 cancelAttendance Function 으로).
+        allow delete: if isStaff() && memberInMyGym(uid);
       }
 
       // ─────────────────────────────────────
       // comments 서브컬렉션 (관장→회원 단방향, 본인 수신 전용)
       // ─────────────────────────────────────
       match /comments/{commentId} {
-        // 본인이 받은 것 + 운영진(작성/검토용) read
-        allow read: if isSelf(uid) || isStaff();
+        // 본인이 받은 것 + 같은 체육관 운영진(작성/검토용) read
+        allow read: if isSelf(uid) || (isStaff() && memberInMyGym(uid));
 
-        // 운영진만 작성. byMasterId는 작성자 본인이어야 함 (위조 방지)
-        allow create: if isStaff()
+        // 같은 체육관 운영진만 작성. byMasterId는 작성자 본인이어야 함 (위조 방지)
+        allow create: if isStaff() && memberInMyGym(uid)
           && request.resource.data.toMemberId == uid
           && request.resource.data.byMasterId == request.auth.uid;
 
-        // 본인이 작성한 코멘트만 수정/삭제 가능
-        allow update, delete: if isStaff()
+        // 본인이 작성한 코멘트만 수정/삭제 가능 (같은 체육관 회원 것일 때)
+        allow update, delete: if isStaff() && memberInMyGym(uid)
           && resource.data.byMasterId == request.auth.uid;
       }
 
@@ -256,12 +267,14 @@ service cloud.firestore {
       // skillScores 서브컬렉션 (코치 입력 PROPOSED → 관장 APPROVED)
       // ─────────────────────────────────────
       match /skillScores/{scoreId} {
-        allow read: if isSelf(uid) || isStaff();
+        // 본인 + 같은 체육관 운영진 (관장 검토 큐도 회원별로 이 경로를 읽는다).
+        allow read: if isSelf(uid) || (isStaff() && memberInMyGym(uid));
 
         // 운영진(코치+관장) 의 PROPOSED 입력 (코치 제안 흐름).
         // 또는 관장의 직접 평가 — PROPOSED 단계 건너뛰고 즉시 APPROVED 로 생성.
         // 직접 평가는 reviewedByMasterId == 본인 (= byUserId) 으로 자기 명의 강제.
-        allow create: if (
+        // 같은 체육관 회원에게만.
+        allow create: if memberInMyGym(uid) && ((
           isStaff()
             && request.resource.data.memberId == uid
             && request.resource.data.byUserId == request.auth.uid
@@ -272,16 +285,16 @@ service cloud.firestore {
             && request.resource.data.byUserId == request.auth.uid
             && request.resource.data.status == 'APPROVED'
             && request.resource.data.reviewedByMasterId == request.auth.uid
-        );
+        ));
 
-        // 관장만 PROPOSED → APPROVED/REJECTED 전환. 점수 자체는 immutable.
-        allow update: if isMaster()
+        // 같은 체육관 관장만 PROPOSED → APPROVED/REJECTED 전환. 점수 자체는 immutable.
+        allow update: if isMaster() && memberInMyGym(uid)
           && resource.data.status == 'PROPOSED'
           && request.resource.data.status in ['APPROVED', 'REJECTED']
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['status', 'reviewedByMasterId', 'reviewedAt']);
 
-        allow delete: if isMaster();
+        allow delete: if isMaster() && memberInMyGym(uid);
       }
 
       // ─────────────────────────────────────
@@ -310,9 +323,11 @@ service cloud.firestore {
     // ════════════════════════════════════════════════════════
     // classDefs — 정기 클래스 정의
     // ════════════════════════════════════════════════════════
+    // 체육관 구분 없는 전역 컬렉션이라 (앱은 지금 쓰지 않음) 어느 체육관 관장이든 바꿀 수
+    // 있던 것을 2026-12-23 앱 운영자 단독으로 좁힘. 시간표는 앱 안 Schedule.kt 가 원본.
     match /classDefs/{classId} {
       allow read: if isApproved();
-      allow write: if isMaster();  // 운영 일정 변경은 관장만
+      allow write: if isCreator();
     }
 
     // ════════════════════════════════════════════════════════
@@ -321,14 +336,28 @@ service cloud.firestore {
     match /tournaments/{tournamentId} {
       allow read: if isApproved() && sameGymDoc();
       allow create: if isStaff() && request.resource.data.gymId == callerGym();
-      allow update, delete: if isStaff() && sameGymDoc();
+      // 수정 시 gymId 변경 불가 — 다른 체육관으로 토너먼트를 옮겨 넣지 못하게 (2026-12-23).
+      allow update: if isStaff() && sameGymDoc() && gymUnchanged();
+      allow delete: if isStaff() && sameGymDoc();
+
+      // 부모 토너먼트가 내 체육관 것인지 — 쓰기 전 상태(읽기·수정·일괄 삭제)와
+      // 쓴 뒤 상태(토너먼트와 대진을 한 번에 만드는 일괄 생성)를 따로 본다.
+      function tournamentInMyGymBefore() {
+        return exists(/databases/$(database)/documents/tournaments/$(tournamentId))
+          && get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.gymId == callerGym();
+      }
+      function tournamentInMyGymAfter() {
+        return existsAfter(/databases/$(database)/documents/tournaments/$(tournamentId))
+          && getAfter(/databases/$(database)/documents/tournaments/$(tournamentId)).data.gymId == callerGym();
+      }
 
       // ─────────────────────────────────────
-      // matches 서브컬렉션
+      // matches 서브컬렉션 — 2026-12-23 전엔 다른 체육관 대진도 읽고 고칠 수 있었다.
       // ─────────────────────────────────────
       match /matches/{matchId} {
-        allow read: if isApproved();
-        allow create, update, delete: if isStaff();
+        allow read: if isApproved() && tournamentInMyGymBefore();
+        allow create: if isStaff() && tournamentInMyGymAfter();
+        allow update, delete: if isStaff() && tournamentInMyGymBefore();
       }
     }
 
@@ -487,9 +516,9 @@ service cloud.firestore {
       allow update: if isMaster() && sameGymDoc()
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['answer', 'answeredBy', 'answeredAt', 'status']);
-      // 삭제: 작성자 본인 또는 운영자.
+      // 삭제: 작성자 본인 또는 같은 체육관 운영자.
       allow delete: if isApproved()
-        && (resource.data.authorId == request.auth.uid || isMaster());
+        && (resource.data.authorId == request.auth.uid || (isMaster() && sameGymDoc()));
     }
 
     // ════════════════════════════════════════════════════════

@@ -74,6 +74,7 @@ fun AdminScreen(
     onOpenBracket: () -> Unit = {},
     onOpenSkillScorePropose: () -> Unit = {},
     onOpenInquiryAdmin: () -> Unit = {},
+    onOpenCurriculumEdit: () -> Unit = {},
     approvalVm: MemberApprovalViewModel = viewModel(),
     weeklyMissionVm: WeeklyMissionViewModel = viewModel(),
     skillReviewVm: SkillScoreReviewViewModel = viewModel(),
@@ -122,6 +123,10 @@ fun AdminScreen(
                             if (weeklyMission == null) "주간 미션 작성"
                             else "주간 미션 수정"
                         ) { missionDialogOpen = true }
+                        // 앱 속 기본 커리큘럼이 팀파시 것이라 지금은 팀파시 운영진만.
+                        if (session.hasBundledGymContent) {
+                            StaffAction("커리큘럼 수정") { onOpenCurriculumEdit() }
+                        }
                         Spacer(Modifier.height(4.dp))
                         FootnoteText("출결 검토는 출석 탭의 운영진 모드, 공지 작성은 커뮤니티 탭에서 진입.")
                     }

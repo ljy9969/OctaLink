@@ -16,3 +16,29 @@ export function attendanceBlockReason(
   if (!gymId) return "소속 체육관이 없어 출석을 기록할 수 없어요.";
   return "이 체육관은 아직 수업 시간표가 등록되지 않아 출석을 기록할 수 없어요.";
 }
+
+/** 출석 문서 한 건을 만드는 데 필요한 값. */
+export interface AttendanceInput<T> {
+  uid: string;
+  gymId: string;
+  classDefId: string;
+  classDate: string;
+  checkInAt: T;
+}
+
+/**
+ * `members/{uid}/attendance/{classDate}` 에 쓸 내용.
+ * gymId 는 규칙이 출석을 같은 체육관 회원에게만 보여 주는 근거라 꼭 담는다
+ * (collectionGroup 읽기는 문서의 gymId 로만 판단할 수 있다).
+ */
+export function attendanceRecord<T>(input: AttendanceInput<T>) {
+  return {
+    id: input.classDate,
+    memberId: input.uid,
+    gymId: input.gymId,
+    classDefId: input.classDefId,
+    classDate: input.classDate,
+    checkInAt: input.checkInAt,
+    verified: false,
+  };
+}
