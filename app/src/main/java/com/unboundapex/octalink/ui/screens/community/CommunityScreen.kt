@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -1563,6 +1565,19 @@ private fun MentionPickerRow(
                     .clickable(enabled = enabled) { onOpenPicker() }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
+            // '회원 선택'이 무엇인지 처음 보는 회원이 많아 옆에 안내(i) — 눌러야만 열리는 짧은 설명.
+            var helpOpen by remember { mutableStateOf(false) }
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = "회원 선택 안내",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { helpOpen = true }
+                    .padding(4.dp)
+                    .size(16.dp),
+            )
+            if (helpOpen) MentionHelpDialog(onDismiss = { helpOpen = false })
         }
         if (mentionedIds.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -1601,6 +1616,48 @@ private fun MentionPickerRow(
             )
         }
     }
+}
+
+/**
+ * '+ 회원 선택'(@ 멘션) 안내. 내용은 실제 동작과 같게 유지할 것 —
+ * 알림은 같은 체육관 회원에게만(notifyOnPostMention), 사진·영상 + 멘션이면 PENDING_APPROVAL,
+ * 한 명이라도 거부하면 REJECTED(숨김).
+ */
+@Composable
+private fun MentionHelpDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("회원 선택(@ 멘션)이란?", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "글에 함께 나오는 회원이나 꼭 보여 주고 싶은 회원을 골라 이름을 붙이는 기능이에요.",
+                    "고른 회원에게 알림이 가요.",
+                    "사진·영상 없이 쓰면 글은 바로 모두에게 보여요.",
+                    "사진·영상을 함께 올리면, 고른 회원이 모두 공개를 허락해야 글이 보여요. " +
+                        "그 전에는 나와 고른 회원만 볼 수 있어요.",
+                    "고른 회원 중 한 명이라도 거절하면 글은 숨겨져요.",
+                ).forEach { line ->
+                    Row {
+                        Text("•", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.width(6.dp))
+                        Text(line, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Text(
+                "알겠어요",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .clickable { onDismiss() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        },
+    )
 }
 
 @Composable

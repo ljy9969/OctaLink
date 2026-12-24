@@ -56,5 +56,23 @@ fun DocumentSnapshot.toWeeklyRoutineDoc(): WeeklyRoutineDoc? {
         days = days,
         weeklyFeedback = feedback,
         difficulty = getString("difficulty"),
+        selfRatedSkills = selfRatedSkillsFromFirestore(get("selfRatedSkills")),
     )
+}
+
+/** SkillSet 필드명 — 서버 AXIS_FIELDS 와 같다. */
+private val SELF_RATED_KEYS = setOf("striking", "grappling", "stamina", "technique", "mental", "speed")
+
+/**
+ * 서버가 루틴 doc 에 남긴 자가 점수(`selfRatedSkills`, 체육관 점수 없는 회원이 고른 축만) → 축별 0~1 값.
+ * 모르는 키·숫자 아닌 값은 버리고, 남는 게 없으면 null.
+ */
+internal fun selfRatedSkillsFromFirestore(raw: Any?): Map<String, Float>? {
+    val map = raw as? Map<*, *> ?: return null
+    val out = map.entries.mapNotNull { (k, v) ->
+        val key = k as? String ?: return@mapNotNull null
+        val num = v as? Number ?: return@mapNotNull null
+        if (key !in SELF_RATED_KEYS) null else key to num.toFloat().coerceIn(0f, 1f)
+    }.toMap()
+    return out.ifEmpty { null }
 }

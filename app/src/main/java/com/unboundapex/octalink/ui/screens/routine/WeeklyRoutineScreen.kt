@@ -104,8 +104,10 @@ fun WeeklyRoutineScreen(
     }
     val skills = when {
         // 자가입력 모드: 선택한 축만 값 반영, 미선택 축은 0 → 헥사곤이 시각적으로 "비어있게" 시작.
-        needsSelfRating && selfRatedState != null -> SkillAxes.map {
-            SkillStat(it.koLabel, selfRatedState[it.fieldKey] ?: 0f)
+        // 고른 값은 이 화면 메모리에만 있어 나갔다 오면 사라지므로, 그때는 루틴 doc 에 저장된 값으로 그린다.
+        needsSelfRating && selfRatedState != null -> {
+            val values = selfRatedChartValues(selfRatedState, routine?.selfRatedSkills)
+            SkillAxes.map { SkillStat(it.koLabel, values[it.fieldKey] ?: 0f) }
         }
         else -> session.member?.skills?.toStats() ?: defaultSkillStats()
     }

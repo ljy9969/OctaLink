@@ -627,6 +627,11 @@ data class WeeklyRoutineDoc(
     val weeklyFeedback: String = "",
     /** 생성 시점 사용자 선택 난이도 — "BEGINNER" / "INTERMEDIATE" / "ADVANCED". 옛 doc 호환 위해 nullable. */
     val difficulty: String? = null,
+    /**
+     * 체육관 점수 없는 회원이 이 루틴을 받을 때 고른 자가 점수(고른 축만, 키는 SkillSet 필드명).
+     * 서버가 남긴 값 — 화면에 다시 들어와도 그래프를 그리는 데 쓴다. 회원 프로필 점수와는 별개.
+     */
+    val selfRatedSkills: Map<String, Float>? = null,
 )
 
 /**
